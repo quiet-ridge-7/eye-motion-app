@@ -1,0 +1,85 @@
+// eye_test.mjs — 視線の測定と、周期・大きさの計算の試験。  実行: node eye_test.mjs
+import { EYE, LM, barPosition, gazeSample, fitSine, fitFixed, analyze, verdictText, numberTexts } from "./eye.mjs";
+import { makeEyes } from "./test_face.mjs";
+
+const failures = [];
+const check = (name, cond, detail = "") => { console.log((cond ? "OK " : "NG ") + name + (cond ? "" : "  <- " + detail)); if (!cond) failures.push(name); };
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const F = { w: 640, h: 480 };
+let seed = 12345;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+
+// ---- 1コマの視線 ----
+{
+  const g0 = gazeSample(makeEyes({ frame: F, s: 0 }), F.w, F.h);
+  check("E1 黒目が目の真ん中なら、視線 0。目の幅 40 画素。開きは 0.28", near(g0.s, 0, 1e-9) && near(g0.width, 40, 1e-9) && near(g0.open, 0.28, 1e-9) && g0.ok, JSON.stringify(g0));
+  const gr = gazeSample(makeEyes({ frame: F, s: 0.15 }), F.w, F.h), gl = gazeSample(makeEyes({ frame: F, s: -0.15 }), F.w, F.h);
+  check("E2 黒目が画像の左(使う人の右)へ寄ると、視線はプラス。右へ寄るとマイナス。値は、目の幅に対する割合", near(gr.s, 0.15, 1e-9) && near(gl.s, -0.15, 1e-9) && near(gr.sR, 0.15, 1e-9) && near(gr.sL, 0.15, 1e-9), JSON.stringify([gr.s, gl.s]));
+  const moved = gazeSample(makeEyes({ frame: F, s: 0.1, shiftX: 80, shiftY: -30 }), F.w, F.h);
+  check("E3 顔が平行に動いても、視線は変わらない(目の端が、いっしょに動く)。両目の真ん中は、動く", near(moved.s, 0.1, 1e-9) && near(moved.hx, g0.hx + 80, 1e-6) && near(moved.hy, g0.hy - 30, 1e-6), JSON.stringify(moved));
+  const rolled = gazeSample(makeEyes({ frame: F, s: 0.1, roll: 20 }), F.w, F.h);
+  check("E4 顔が 20 度傾いても、視線は変わらない(目の端の線の向きで測る)", near(rolled.s, 0.1, 1e-6), String(rolled.s));
+  const big = gazeSample(makeEyes({ frame: F, s: 0.1, eyeW: 80 }), F.w, F.h);
+  check("E5 顔が近づいて、目の幅が 2倍(80 画素)になっても、視線の値は同じ", near(big.s, 0.1, 1e-9) && near(big.width, 80, 1e-9));
+  const blink = gazeSample(makeEyes({ frame: F, s: 0.1, open: 0.05 }), F.w, F.h), edge = gazeSample(makeEyes({ frame: F, s: 0, open: EYE.blinkOpen + 0.01 }), F.w, F.h);
+  check("E6 目の開きが 0.12 未満(まばたき)の時は、ok でない。0.13 なら、ok", !blink.ok && edge.ok, JSON.stringify([blink.open, edge.open]));
+  const lm = makeEyes({ frame: F }); lm[473] = undefined;
+  check("E7 顔の点が無い・足りない時は null", gazeSample(null, F.w, F.h) === null && gazeSample([], F.w, F.h) === null && gazeSample(lm, F.w, F.h) === null && gazeSample(makeEyes({ frame: F }).slice(0, 400), F.w, F.h) === null);
+  check("E8 バーの位置: 0 秒は真ん中(0)で右へ動き、周期の 1/4 で右端(1)、3/4 で左端(-1)、1周で戻る", near(barPosition(0, 2), 0, 1e-12) && near(barPosition(0.5, 2), 1, 1e-12) && near(barPosition(1.5, 2), -1, 1e-12) && near(barPosition(2, 2), 0, 1e-9) && near(barPosition(0.75, 3), 1, 1e-12));
+}
+
+// ---- 作り物の波形 ----
+// 視線 = amp × sin(2π (t − lag) / period) + offset + ノイズ。 fps で、jitter(秒)ぶんの時刻のゆれ。 drop の割合で、コマ落ち
+function wave({ period = 2, amp = 0.15, lag = 0, offset = 0.02, noise = 0.02, fps = 30, dur = 10, jitter = 0.008, drop = 0, sign = 1 }) {
+  const out = [];
+  for (let t = 0; t < dur; t += 1 / fps) {
+    if (rnd() < drop) continue;
+    const tt = t + (rnd() - 0.5) * 2 * jitter;
+    out.push({ t: tt, s: sign * amp * Math.sin((2 * Math.PI * (tt - lag)) / period) + offset + noise * gauss(), ok: true, hx: 320, hy: 200, width: 40 });
+  }
+  return out;
+}
+
+// ---- 当てはめ ----
+for (const T of [2, 3, 4]) {
+  const w = wave({ period: T, amp: 0.15 }), f = fitSine(w.map((x) => x.t), w.map((x) => x.s));
+  check(`E9 周期 ${T} 秒の波(ノイズあり)から、周期が 2% 以内、大きさ(振幅 0.15)が 10% 以内、R² が 0.8 以上で、戻る`, near(f.period, T, T * 0.02) && near(f.amp, 0.15, 0.015) && f.r2 > 0.8, JSON.stringify(f));
+}
+{
+  const w = wave({ period: 2, fps: 12, drop: 0.2, jitter: 0.02, noise: 0.03 }), f = fitSine(w.map((x) => x.t), w.map((x) => x.s));
+  check("E10 1秒に 12コマ、2割のコマ落ち、時刻のゆれ(±20 ms)があっても、周期は 3% 以内", near(f.period, 2, 0.06) && f.r2 > 0.7, JSON.stringify(f));
+  const noise = wave({ amp: 0, noise: 0.03 }), n = fitSine(noise.map((x) => x.t), noise.map((x) => x.s));
+  check("E11 ノイズだけの波では、R² が低い(0.15 未満)", n.r2 < 0.15, JSON.stringify(n));
+  check("E12 コマが 3つ未満なら null", fitSine([0, 1], [0, 1]) === null && fitFixed([0], [0], 0.5) === null);
+  const g = wave({ period: 2.5, amp: 0.2, noise: 0 }), ff = fitFixed(g.map((x) => x.t), g.map((x) => x.s), 1 / 2.5);
+  check("E13 周期を決めた当てはめ: 周期が正しければ、R² はほぼ 1、振幅 0.2", ff.r2 > 0.999 && near(ff.amp, 0.2, 0.002), JSON.stringify(ff));
+}
+
+// ---- 全体の判定 ----
+{
+  const r = analyze(wave({ period: 2, amp: 0.15, lag: 0.15 }), 2);
+  check("E14 視線がバーに合っている(周期 2秒、往復の幅 30% = 目の幅の 0.3倍、遅れ 0.15秒)と、合格。周期の差 2% 以内、大きさ 30 ± 3%、遅れ 0.15 ± 0.05 秒、バーと同じ向き", r.ok && r.periodErrPct < 2 && near(r.ppPct, 30, 3) && near(r.lagSec, 0.15, 0.05) && r.direction === "same" && r.validFrac === 1, JSON.stringify(r));
+  const rev = analyze(wave({ period: 2, amp: 0.15, sign: -1 }), 2);
+  check("E15 視線がバーと逆向き(符号が反対)だと、向きは「逆」。遅れは出さない", rev.direction === "reverse" && numberTexts(rev).lag === "—" && numberTexts(rev).direction === "バーと逆向き", JSON.stringify([rev.direction, rev.lagSec]));
+  const wrong = analyze(wave({ period: 3, amp: 0.15 }), 2);
+  check("E16 視線の周期(3秒)が、バーの周期(2秒)と違うと、不合格(周期)。差は約 50%", !wrong.ok && wrong.reasons.includes("period") && near(wrong.periodErrPct, 50, 5), JSON.stringify(wrong.reasons));
+  const flat = analyze(wave({ amp: 0, noise: 0.03 }), 2);
+  check("E17 動かない視線(ノイズだけ)は、不合格(当てはまりが悪い)", !flat.ok && flat.reasons.includes("r2"), JSON.stringify(flat.reasons));
+  const small = analyze(wave({ amp: 0.01, noise: 0.002 }), 2);
+  check("E18 動きが小さい(往復 2%)と、不合格(小さい)", !small.ok && small.reasons.includes("small") && near(small.ppPct, 2, 0.5), JSON.stringify([small.reasons, small.ppPct]));
+  const w = wave({ period: 2, amp: 0.15 });
+  const blinky = w.map((x, i) => (i % 10 < 4 ? { ...x, ok: false, s: 0.9 } : x));
+  const b = analyze(blinky, 2);
+  check("E19 まばたきのコマ(4割)は、数えない。大きく外れた値が混ざっていても、結果に影響しない。ただし、有効な割合が 70% 未満なので、不合格(少ない)", near(b.validFrac, 0.6, 0.03) && near(b.ppPct, 30, 3) && !b.ok && b.reasons.includes("few"), JSON.stringify(b));
+  const b2 = analyze(w.map((x, i) => (i % 10 < 2 ? { ...x, ok: false, s: 0.9 } : x)), 2);
+  check("E20 まばたきのコマが 2割なら、合格(有効 80%)", b2.ok && near(b2.validFrac, 0.8, 0.03), JSON.stringify(b2));
+  check("E21 コマが 20未満なら、計算しない(少ない)", analyze(w.slice(0, 10), 2).reasons[0] === "few" && analyze([], 2).reasons[0] === "few");
+  const head = analyze(w.map((x) => ({ ...x, hx: 320 + 30 * Math.sin(x.t) })), 2);
+  check("E22 頭が動く(両目の真ん中が、30 画素 = 目の幅の 0.75倍 往復する)と、警告。合格かどうかには、影響しない", head.headWarn && near(head.headMove, 1.5, 0.15) && head.ok && !analyze(w, 2).headWarn && analyze(w, 2).headMove === 0, JSON.stringify([head.headMove, head.headWarn]));
+  const texts = numberTexts(r);
+  check("E23 数字の文字: 周期は小数 2桁の「秒」、大きさは小数 1桁の「%」", /^2\.0\d 秒$/.test(texts.period) && texts.barPeriod === "2.00 秒" && /^\d\.\d %$/.test(texts.diff) && /^\d\d\.\d %$/.test(texts.size) && /^0\.\d\d$/.test(texts.r2) && /^\d+%\(\d+ \/ \d+ コマ。\d+\.\d コマ\/秒\)$/.test(texts.valid), JSON.stringify(texts));
+  check("E24 結果の文: 合格・不合格の理由が出る。結果が無い時は「測定していません」", verdictText(r) === "視線の周期が、バーの周期と、合っています" && /周期が、バーの周期と、合っていません/.test(verdictText(wrong)) && verdictText(null) === "測定していません" && numberTexts(null).period === "—");
+}
+console.log(failures.length ? "\n失敗: " + failures.length : "\nすべて OK");
+process.exit(failures.length ? 1 : 0);

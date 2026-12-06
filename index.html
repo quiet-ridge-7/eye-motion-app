@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>目の動きの測定(試作)</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>目の動きの測定(試作 Step 1)</h1>
+    <p class="note">バーを目で追った時の、視線(黒目の左右の位置)の周期と大きさを調べる試作です。医療の判定には使えません。映像は保存も送信もしません。</p>
+  </header>
+  <main>
+    <div id="track" aria-label="バーが左右に動きます"><div id="bar"></div></div>
+    <p id="guide" aria-live="polite">カメラを準備しています</p>
+    <div class="controls">
+      <label for="period">バーの周期</label>
+      <select id="period"></select>
+      <button id="start" type="button" disabled>測定開始</button>
+      <button id="cancel" type="button" hidden>中止</button>
+    </div>
+    <p id="status" class="note">カメラを準備しています</p>
+    <div class="cols">
+      <section>
+        <div id="stage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>
+        <p id="live" class="note">いまの視線: —</p>
+        <p class="note">映像は、顔が写っているかの確認用です。測定中は、映像ではなく、バーを見てください。頭は動かさないでください。</p>
+      </section>
+      <section>
+        <p id="verdict" class="verdict">測定していません</p>
+        <dl id="numbers">
+          <dt>視線の周期</dt><dd id="nPeriod">—</dd>
+          <dt>バーの周期</dt><dd id="nBar">—</dd>
+          <dt>周期の差</dt><dd id="nDiff">—</dd>
+          <dt>動きの大きさ(往復の幅。目の幅に対する割合)</dt><dd id="nSize">—</dd>
+          <dt>当てはまり(R²。1 に近いほど、きれいな往復)</dt><dd id="nR2">—</dd>
+          <dt>向き</dt><dd id="nDir">—</dd>
+          <dt>視線の遅れ</dt><dd id="nLag">—</dd>
+          <dt>有効なコマ</dt><dd id="nValid">—</dd>
+          <dt>頭の動き(往復の幅。目の幅に対する割合)</dt><dd id="nHead">—</dd>
+        </dl>
+      </section>
+    </div>
+    <h2>視線の波形</h2>
+    <p id="waveNote" class="note">測定の前です</p>
+    <canvas id="wave" width="900" height="220"></canvas>
+    <ul class="tips">
+      <li>水色の線が視線(目の幅に対する、黒目の位置。上が画面の右)。白い線がバーの位置(形だけ。大きさは、そろえていません)。黄色の点線は、当てはめた正弦波です。</li>
+      <li>画面から 50〜60cm はなれて、顔を正面に向け、頭を動かさずに、目だけでバーを追ってください。</li>
+      <li>周期と大きさは、正弦波を当てはめて出します。判定の基準(周期の差 10% 以内など)は、仮の値です。</li>
+    </ul>
+  </main>
+  <footer><span id="version"></span></footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

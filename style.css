@@ -1,0 +1,33 @@
+:root { color-scheme: dark; --bg: #10141b; --panel: #1a212c; --line: #2c3746; --text: #e8edf4; --sub: #9aa8ba; --blue: #4da3ff; --ok: #3ddc84; --ng: #ff8a65; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0 16px 24px; background: var(--bg); color: var(--text); font-family: "Yu Gothic UI", "Meiryo", system-ui, sans-serif; line-height: 1.6; }
+header, main, footer { max-width: 980px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 14px 0 0; }
+h2 { font-size: 15px; margin: 14px 0 2px; color: var(--blue); }
+.note, .tips, footer { color: var(--sub); font-size: 13px; }
+.note { margin: 4px 0 8px; }
+/* バーの通り道。バーは、真ん中から、左右へ動く(app.js が transform を決める) */
+#track { position: relative; width: 100%; height: 150px; margin-top: 8px; background: #000; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+#bar { position: absolute; left: 50%; top: 10px; bottom: 10px; width: 28px; margin-left: -14px; background: #ffd54f; border-radius: 6px; }
+#guide { margin: 8px 0; padding: 10px 12px; min-height: 3.4em; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 17px; font-weight: bold; white-space: pre-line; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.controls label { font-size: 14px; }
+select, button { font: inherit; font-size: 16px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+button { font-weight: bold; background: #1d5fa8; border-color: var(--blue); cursor: pointer; }
+button:disabled, select:disabled { opacity: 0.45; cursor: default; }
+#cancel { background: var(--panel); }
+[hidden] { display: none !important; }
+.cols { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 16px; margin-top: 8px; }
+.cols > section { min-width: 0; }
+#stage { position: relative; width: 100%; background: #000; border-radius: 8px; overflow: hidden; }
+#video { display: block; width: 100%; height: auto; transform: scaleX(-1); }
+#overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: scaleX(-1); }
+.verdict { margin: 0 0 8px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-weight: bold; }
+.verdict.ok { border-color: var(--ok); color: var(--ok); }
+.verdict.ng { border-color: var(--ng); color: var(--ng); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font-size: 14px; }
+dt { color: var(--sub); }
+dd { margin: 0; font-weight: bold; text-align: right; }
+#wave { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.tips { padding-left: 20px; }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } #track { height: 110px; } }
