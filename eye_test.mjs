@@ -1,5 +1,5 @@
 // eye_test.mjs — 視線の測定と、周期・大きさの計算の試験。  実行: node eye_test.mjs
-import { EYE, LM, barPosition, gazeSample, fitSine, fitFixed, analyze, verdictText, numberTexts } from "./eye.mjs";
+import { EYE, LM, barPosition, gazeSample, fitSine, fitFixed, analyze, verdictText, numberTexts, graphSeries, graphText, GRAPH_RANGE } from "./eye.mjs";
 import { makeEyes } from "./test_face.mjs";
 
 const failures = [];
@@ -80,6 +80,18 @@ for (const T of [2, 3, 4]) {
   const texts = numberTexts(r);
   check("E23 数字の文字: 周期は小数 2桁の「秒」、大きさは小数 1桁の「%」", /^2\.0\d 秒$/.test(texts.period) && texts.barPeriod === "2.00 秒" && /^\d\.\d %$/.test(texts.diff) && /^\d\d\.\d %$/.test(texts.size) && /^0\.\d\d$/.test(texts.r2) && /^\d+%\(\d+ \/ \d+ コマ。\d+\.\d コマ\/秒\)$/.test(texts.valid), JSON.stringify(texts));
   check("E24 結果の文: 合格・不合格の理由が出る。結果が無い時は「測定していません」", verdictText(r) === "視線の周期が、バーの周期と、合っています" && /周期が、バーの周期と、合っていません/.test(verdictText(wrong)) && verdictText(null) === "測定していません" && numberTexts(null).period === "—");
+}
+// ---- 波形のグラフ(顔の動き・右目・左目) ----
+{
+  const mk = (o) => ({ t: 0, ok: true, sR: 0, sL: 0, hx: 320, width: 40, ...o });
+  const s = [mk({ t: 0, sR: 0.10, sL: 0.02, hx: 320 }), mk({ t: 0.1, sR: 0.14, sL: 0.01, hx: 318 }), mk({ t: 0.2, sR: 0.12, sL: 0.015, hx: 322 })];
+  const g = graphSeries(s);
+  check("E25 縦軸の幅は ±0.05。右目と左目は、別々に、平均の位置を 0 にする", GRAPH_RANGE === 0.05 && near(g.right.points[0].v, -0.02, 1e-9) && near(g.right.points[1].v, 0.02, 1e-9) && near(g.left.points[0].v, 0.005, 1e-9) && near(g.right.span, 0.04, 1e-9) && near(g.left.span, 0.01, 1e-9), JSON.stringify([g.right, g.left]));
+  check("E26 顔の動き: 画像の左(使う人の右)へ動くとプラス。目の幅(40 画素)で割る", near(g.head.points[1].v, 0.05, 1e-9) && near(g.head.points[2].v, -0.05, 1e-9) && near(g.head.span, 0.1, 1e-9) && !g.head.over, JSON.stringify(g.head));
+  const blink = graphSeries([...s, mk({ t: 0.3, ok: false, sR: 0.9, sL: 0.9, hx: 320 }), { t: 0.4, ok: false, sR: undefined, sL: undefined, hx: undefined, width: undefined }]);
+  check("E27 まばたきのコマは、目のグラフでは切る(顔の位置は描く)。顔が見えないコマは、3つとも切る", blink.right.points[3].v === null && blink.head.points[3].v !== null && blink.head.points[4].v === null && blink.right.n === 3 && blink.head.n === 4, JSON.stringify(blink.head));
+  const over = graphSeries([mk({ sR: 0.2 }), mk({ t: 0.1, sR: -0.2 })]);
+  check("E28 目盛り(±0.05)を超えると over。文に、超えたことと、最大が出る。超えなければ、出ない", over.right.over && /超えた所があります\(最大 0\.200\)/.test(graphText(over.right)) && !over.left.over && !/超え/.test(graphText(over.left)) && graphText(graphSeries([]).head) === "—", graphText(over.right));
 }
 console.log(failures.length ? "\n失敗: " + failures.length : "\nすべて OK");
 process.exit(failures.length ? 1 : 0);

@@ -160,3 +160,34 @@ export function numberTexts(r) {
     head: r.headMove === undefined ? "—" : f2(r.headMove) + " 目幅" + (r.headWarn ? "(大きい: 頭が動きました)" : ""),
   };
 }
+
+// ---- 波形のグラフ(顔の動き・右目・左目) ----
+export const GRAPH_RANGE = 0.05;   // 縦軸は ±0.05 に固定(目の幅を 1 とした割合)
+
+// samples から、3つのグラフの点を作る。どれも、測定中の平均の位置を 0 とし、画面の右(使う人の右)をプラスとする。
+//   head: 顔の左右の動き(両目の真ん中の位置。目の幅で割る)  right: 右目の視線  left: 左目の視線(使う人から見た右・左)
+//   points の v が null の所は、顔が見えない・まばたきで、線を切る。 span: 最大と最小の差  peak: 0 からの最大  over: 目盛りを超えた
+export function graphSeries(samples, range = GRAPH_RANGE) {
+  const seen = (p) => Number.isFinite(p.hx) && p.width > 0;                              // 顔が見えたコマ(まばたきでも、顔の位置は分かる)
+  const open = (p) => p.ok && Number.isFinite(p.sR) && Number.isFinite(p.sL);           // 目が開いているコマ
+  const mean = (list, f) => (list.length ? list.reduce((a, p) => a + f(p), 0) / list.length : 0);
+  const faces = samples.filter(seen), eyes = samples.filter(open);
+  const hx = mean(faces, (p) => p.hx), w = mean(faces, (p) => p.width), mR = mean(eyes, (p) => p.sR), mL = mean(eyes, (p) => p.sL);
+  const make = (use, value) => {
+    const points = samples.map((p) => ({ t: p.t, v: use(p) ? value(p) : null }));
+    const vs = points.filter((p) => p.v !== null).map((p) => p.v);
+    const peak = vs.length ? Math.max(...vs.map(Math.abs)) : 0;
+    return { points, n: vs.length, span: vs.length ? Math.max(...vs) - Math.min(...vs) : 0, peak, over: peak > range + 1e-9 };
+  };
+  return {
+    head: make(seen, (p) => (hx - p.hx) / w),   // カメラの映像では、使う人の右は、画像の左(x が小さい)
+    right: make(open, (p) => p.sR - mR),
+    left: make(open, (p) => p.sL - mL),
+  };
+}
+
+// グラフの上の一行
+export function graphText(s, range = GRAPH_RANGE) {
+  if (!s || !s.n) return "—";
+  return "往復の幅(最大と最小の差) " + s.span.toFixed(3) + (s.over ? " / 目盛り(±" + range + ")を超えた所があります(最大 " + s.peak.toFixed(3) + ")。超えた所は、端に描きます" : "");
+}

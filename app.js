@@ -1,12 +1,14 @@
 // app.js — バーを動かす画面、カメラ、黒目の位置の測定、結果の表示。計算は eye.mjs。
-import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed } from "./eye.mjs";
+import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_RANGE } from "./eye.mjs";
 import { createFaceLandmarker } from "./face_setup.mjs";
 
-export const VERSION = "E1-1";
+export const VERSION = "E1-2";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);
-const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d"), wave = $("wave"), wctx = wave.getContext("2d");
+const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d");
+// 波形の3つのグラフ(顔の動き・右目・左目)
+const GRAPHS = [{ key: "head", id: "waveHead", note: "headNote", color: "#b2ff59", fit: false }, { key: "right", id: "waveR", note: "rNote", color: "#00e5ff", fit: true }, { key: "left", id: "waveL", note: "lNote", color: "#ff8ad8", fit: true }];
 const initialPeriod = Number(PARAMS.get("period"));
 // phase: idle(測定の前)→ prepare(準備。バーは真ん中)→ run(バーが動く。測る)→ done(結果)
 const state = { model: null, phase: "idle", prepEnd: 0, t0: 0, samples: [], live: null, lm: null, result: null, period: EYE.periods.includes(initialPeriod) ? initialPeriod : EYE.period, camera: "カメラを準備しています", modelText: "顔の部品を準備しています", note: "" };
@@ -104,7 +106,7 @@ function onFrame(now) {
   state.lm = lm; state.live = g;
   if (state.phase === "run") {
     const t = (performance.now() - state.t0) / 1000;
-    if (t < EYE.duration) state.samples.push({ t, s: g ? g.s : NaN, ok: !!g && g.ok, hx: g?.hx, hy: g?.hy, width: g?.width });
+    if (t < EYE.duration) state.samples.push({ t, s: g ? g.s : NaN, ok: !!g && g.ok, sR: g?.sR, sL: g?.sL, hx: g?.hx, hy: g?.hy, width: g?.width });
   }
   drawOverlay(vw, vh);
   setText("live", g ? "いまの視線: " + (g.s >= 0 ? "+" : "") + g.s.toFixed(2) + "(目の幅に対する割合。+ が画面の右)  目の開き " + g.open.toFixed(2) + (g.ok ? "" : "(まばたき)") : "いまの視線: —(顔か目が見えません)");
@@ -121,44 +123,44 @@ function drawOverlay(vw, vh) {
   }
 }
 
-// ---- 波形(視線・バー・当てはめた正弦波) ----
+// ---- 波形(顔の動き・右目・左目)。縦軸は ±0.05 に固定。白はバー(形だけ)、目のグラフの黄色の点線は、当てはめた正弦波 ----
 function drawWave() {
-  const W = wave.width, H = wave.height, padL = 44, padB = 22, plotW = W - padL - 8, plotH = H - padB - 8, mid = 8 + plotH / 2;
-  wctx.clearRect(0, 0, W, H);
+  const series = graphSeries(state.samples);
+  for (const g of GRAPHS) {
+    drawGraph($(g.id), series[g.key], g);
+    setText(g.note, graphText(series[g.key]));
+  }
+}
+function drawGraph(canvas, data, g) {
+  const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height, padL = 48, padB = 20, plotW = W - padL - 8, plotH = H - padB - 8, mid = 8 + plotH / 2, R = GRAPH_RANGE;
+  ctx.clearRect(0, 0, W, H);
   const X = (t) => padL + (t / EYE.duration) * plotW;
-  wctx.font = "12px sans-serif"; wctx.fillStyle = "#9aa8ba"; wctx.strokeStyle = "#2c3746"; wctx.lineWidth = 1;
-  for (let t = 0; t <= EYE.duration; t += 2) { wctx.beginPath(); wctx.moveTo(X(t), 8); wctx.lineTo(X(t), 8 + plotH); wctx.stroke(); wctx.fillText(t + "秒", X(t) - (t === EYE.duration ? 22 : 8), H - 6); }
-  wctx.beginPath(); wctx.moveTo(padL, mid); wctx.lineTo(W - 8, mid); wctx.stroke();
-  const good = state.samples.filter((p) => p.ok && Number.isFinite(p.s));
-  const offset = good.length ? good.reduce((a, p) => a + p.s, 0) / good.length : 0;
-  const range = Math.max(0.2, ...good.map((p) => Math.abs(p.s - offset)), state.result?.amp ?? 0);   // 縦軸: 視線(目の幅に対する割合)。±range
-  const Y = (v) => mid - (v / range) * (plotH / 2 - 4);
-  wctx.fillStyle = "#9aa8ba"; wctx.fillText("+" + range.toFixed(2), 4, 16); wctx.fillText("0", 28, mid + 4); wctx.fillText("-" + range.toFixed(2), 4, 8 + plotH);
-  // バー(形だけ。±1 を、縦軸の ±range にそろえる)
-  wctx.strokeStyle = "rgba(255,255,255,0.55)"; wctx.lineWidth = 1.5; wctx.beginPath();
-  for (let i = 0; i <= 200; i++) { const t = (i / 200) * EYE.duration, y = Y(barPosition(t, state.period) * range); i ? wctx.lineTo(X(t), y) : wctx.moveTo(X(t), y); }
-  wctx.stroke();
-  // 視線(まばたき・顔が外れたコマの所では、線を切る)
-  wctx.strokeStyle = "#00e5ff"; wctx.lineWidth = 2; wctx.beginPath();
+  const Y = (v) => mid - (Math.max(-R, Math.min(R, v)) / R) * (plotH / 2);   // 目盛りを超えた値は、端に描く
+  ctx.font = "12px sans-serif"; ctx.fillStyle = "#9aa8ba"; ctx.strokeStyle = "#2c3746"; ctx.lineWidth = 1;
+  for (let t = 0; t <= EYE.duration; t += 2) { ctx.beginPath(); ctx.moveTo(X(t), 8); ctx.lineTo(X(t), 8 + plotH); ctx.stroke(); ctx.fillText(t + "秒", X(t) - (t === EYE.duration ? 22 : 8), H - 5); }
+  for (const v of [R, R / 2, 0, -R / 2, -R]) { ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - 8, Y(v)); ctx.stroke(); ctx.fillText((v > 0 ? "+" : "") + (v === 0 ? "0" : v.toFixed(3)), 4, Y(v) + (v === R ? 8 : v === -R ? 0 : 4)); }
+  // バー(形だけ。±1 を、縦軸の端にそろえる)
+  ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i <= 200; i++) { const t = (i / 200) * EYE.duration, y = Y(barPosition(t, state.period) * R); i ? ctx.lineTo(X(t), y) : ctx.moveTo(X(t), y); }
+  ctx.stroke();
+  // 測った値(顔が見えない・まばたきの所では、線を切る)
+  ctx.strokeStyle = g.color; ctx.lineWidth = 2; ctx.beginPath();
   let pen = false, prevT = -1;
-  for (const p of state.samples) {
-    if (!(p.ok && Number.isFinite(p.s)) || (prevT >= 0 && p.t - prevT > 0.25)) { pen = false; }
-    if (!(p.ok && Number.isFinite(p.s))) continue;
-    const x = X(p.t), y = Y(p.s - offset);
-    if (pen) wctx.lineTo(x, y); else wctx.moveTo(x, y);
+  for (const p of data.points) {
+    if (p.v === null) { pen = false; continue; }
+    if (prevT >= 0 && p.t - prevT > 0.25) pen = false;
+    if (pen) ctx.lineTo(X(p.t), Y(p.v)); else ctx.moveTo(X(p.t), Y(p.v));
     pen = true; prevT = p.t;
   }
-  wctx.stroke();
-  // 当てはめた正弦波
-  const r = state.result;
-  if (r && r.period !== undefined && good.length) {
-    const fit = fitFixed(good.map((p) => p.t), good.map((p) => p.s - offset), 1 / r.period);
-    if (fit) {
-      wctx.strokeStyle = "#ffd54f"; wctx.lineWidth = 2; wctx.setLineDash([6, 5]); wctx.beginPath();
-      for (let i = 0; i <= 200; i++) { const t = (i / 200) * EYE.duration, y = Y(fit.amp * Math.sin(2 * Math.PI * fit.freq * t + fit.phase) + fit.offset); i ? wctx.lineTo(X(t), y) : wctx.moveTo(X(t), y); }
-      wctx.stroke(); wctx.setLineDash([]);
-    }
-  }
+  ctx.stroke();
+  // 当てはめた正弦波(目のグラフだけ。測定の後)
+  const r = state.result, good = data.points.filter((p) => p.v !== null);
+  if (!g.fit || !r || r.period === undefined || !good.length) return;
+  const fit = fitFixed(good.map((p) => p.t), good.map((p) => p.v), 1 / r.period);
+  if (!fit) return;
+  ctx.strokeStyle = "#ffd54f"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath();
+  for (let i = 0; i <= 200; i++) { const t = (i / 200) * EYE.duration, y = Y(fit.amp * Math.sin(2 * Math.PI * fit.freq * t + fit.phase) + fit.offset); i ? ctx.lineTo(X(t), y) : ctx.moveTo(X(t), y); }
+  ctx.stroke(); ctx.setLineDash([]);
 }
 
 // ---- つなぎ ----
@@ -170,6 +172,7 @@ $("cancel").addEventListener("click", () => cancelRun("中止しました"));
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelRun("画面が隠れたので、中止しました"); });
 window.__eye = () => ({
   phase: state.phase, model: !!state.model, n: state.samples.length, t0: state.t0, period: state.period, live: state.live && { s: state.live.s, open: state.live.open }, hasFace: !!state.lm,
+  graphs: Object.fromEntries(Object.entries(graphSeries(state.samples)).map(([k, v]) => [k, { n: v.n, span: v.span, peak: v.peak, over: v.over }])),
   result: state.result && JSON.parse(JSON.stringify(state.result)), barX: (() => { const b = $("bar"); return b.getBoundingClientRect().left + b.getBoundingClientRect().width / 2 - $("track").getBoundingClientRect().left; })(),
 });
 $("version").textContent = "版: " + VERSION;

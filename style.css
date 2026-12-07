@@ -4,6 +4,11 @@ body { margin: 0; padding: 0 16px 24px; background: var(--bg); color: var(--text
 header, main, footer { max-width: 980px; margin: 0 auto; }
 h1 { font-size: 20px; margin: 14px 0 0; }
 h2 { font-size: 15px; margin: 14px 0 2px; color: var(--blue); }
+h3 { font-size: 14px; margin: 8px 0 0; }
+h3.head { color: #b2ff59; }
+h3.right { color: #00e5ff; }
+h3.left { color: #ff8ad8; }
+h3 + .note { margin: 0 0 4px; }
 .note, .tips, footer { color: var(--sub); font-size: 13px; }
 .note { margin: 4px 0 8px; }
 /* バーの通り道。バーは、真ん中から、左右へ動く(app.js が transform を決める) */
@@ -28,6 +33,6 @@ button:disabled, select:disabled { opacity: 0.45; cursor: default; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font-size: 14px; }
 dt { color: var(--sub); }
 dd { margin: 0; font-weight: bold; text-align: right; }
-#wave { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.wave { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .tips { padding-left: 20px; }
 @media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } #track { height: 110px; } }

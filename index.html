@@ -45,11 +45,19 @@
         </dl>
       </section>
     </div>
-    <h2>視線の波形</h2>
+    <h2>波形(縦軸は ±0.05。目の幅を 1 とした割合。上が画面の右)</h2>
     <p id="waveNote" class="note">測定の前です</p>
-    <canvas id="wave" width="900" height="220"></canvas>
+    <h3 class="head">顔の動き(左右)</h3>
+    <p id="headNote" class="note">—</p>
+    <canvas id="waveHead" class="wave" width="900" height="160"></canvas>
+    <h3 class="right">右目(あなたの右目)</h3>
+    <p id="rNote" class="note">—</p>
+    <canvas id="waveR" class="wave" width="900" height="160"></canvas>
+    <h3 class="left">左目(あなたの左目)</h3>
+    <p id="lNote" class="note">—</p>
+    <canvas id="waveL" class="wave" width="900" height="160"></canvas>
     <ul class="tips">
-      <li>水色の線が視線(目の幅に対する、黒目の位置。上が画面の右)。白い線がバーの位置(形だけ。大きさは、そろえていません)。黄色の点線は、当てはめた正弦波です。</li>
+      <li>3つのグラフとも、0 は測定中の平均の位置です。顔の動きは、両目の真ん中の左右の位置です。白い線はバーの位置(形だけ。大きさは、そろえていません)。目のグラフの黄色の点線は、当てはめた正弦波です。目盛りを超えた所は、端に描きます。</li>
       <li>画面から 50〜60cm はなれて、顔を正面に向け、頭を動かさずに、目だけでバーを追ってください。</li>
       <li>周期と大きさは、正弦波を当てはめて出します。判定の基準(周期の差 10% 以内など)は、仮の値です。</li>
     </ul>
