@@ -2,7 +2,7 @@
 import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_RANGE } from "./eye.mjs";
 import { createFaceLandmarker } from "./face_setup.mjs";
 
-export const VERSION = "E1-2";
+export const VERSION = "E1-3";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);

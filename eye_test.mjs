@@ -17,7 +17,7 @@ const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.
   const gr = gazeSample(makeEyes({ frame: F, s: 0.15 }), F.w, F.h), gl = gazeSample(makeEyes({ frame: F, s: -0.15 }), F.w, F.h);
   check("E2 黒目が画像の左(使う人の右)へ寄ると、視線はプラス。右へ寄るとマイナス。値は、目の幅に対する割合", near(gr.s, 0.15, 1e-9) && near(gl.s, -0.15, 1e-9) && near(gr.sR, 0.15, 1e-9) && near(gr.sL, 0.15, 1e-9), JSON.stringify([gr.s, gl.s]));
   const moved = gazeSample(makeEyes({ frame: F, s: 0.1, shiftX: 80, shiftY: -30 }), F.w, F.h);
-  check("E3 顔が平行に動いても、視線は変わらない(目の端が、いっしょに動く)。両目の真ん中は、動く", near(moved.s, 0.1, 1e-9) && near(moved.hx, g0.hx + 80, 1e-6) && near(moved.hy, g0.hy - 30, 1e-6), JSON.stringify(moved));
+  check("E3 顔が平行に動いても、視線は変わらない(目の端が、いっしょに動く)。顔の位置(横の端の真ん中)は、動く", near(moved.s, 0.1, 1e-9) && near(moved.hx, g0.hx + 80, 1e-6) && near(moved.hy, g0.hy - 30, 1e-6), JSON.stringify(moved));
   const rolled = gazeSample(makeEyes({ frame: F, s: 0.1, roll: 20 }), F.w, F.h);
   check("E4 顔が 20 度傾いても、視線は変わらない(目の端の線の向きで測る)", near(rolled.s, 0.1, 1e-6), String(rolled.s));
   const big = gazeSample(makeEyes({ frame: F, s: 0.1, eyeW: 80 }), F.w, F.h);
@@ -76,7 +76,7 @@ for (const T of [2, 3, 4]) {
   check("E20 まばたきのコマが 2割なら、合格(有効 80%)", b2.ok && near(b2.validFrac, 0.8, 0.03), JSON.stringify(b2));
   check("E21 コマが 20未満なら、計算しない(少ない)", analyze(w.slice(0, 10), 2).reasons[0] === "few" && analyze([], 2).reasons[0] === "few");
   const head = analyze(w.map((x) => ({ ...x, hx: 320 + 30 * Math.sin(x.t) })), 2);
-  check("E22 頭が動く(両目の真ん中が、30 画素 = 目の幅の 0.75倍 往復する)と、警告。合格かどうかには、影響しない", head.headWarn && near(head.headMove, 1.5, 0.15) && head.ok && !analyze(w, 2).headWarn && analyze(w, 2).headMove === 0, JSON.stringify([head.headMove, head.headWarn]));
+  check("E22 頭が動く(顔の位置が、30 画素 = 目の幅の 0.75倍 往復する)と、警告。合格かどうかには、影響しない", head.headWarn && near(head.headMove, 1.5, 0.15) && head.ok && !analyze(w, 2).headWarn && analyze(w, 2).headMove === 0, JSON.stringify([head.headMove, head.headWarn]));
   const texts = numberTexts(r);
   check("E23 数字の文字: 周期は小数 2桁の「秒」、大きさは小数 1桁の「%」", /^2\.0\d 秒$/.test(texts.period) && texts.barPeriod === "2.00 秒" && /^\d\.\d %$/.test(texts.diff) && /^\d\d\.\d %$/.test(texts.size) && /^0\.\d\d$/.test(texts.r2) && /^\d+%\(\d+ \/ \d+ コマ。\d+\.\d コマ\/秒\)$/.test(texts.valid), JSON.stringify(texts));
   check("E24 結果の文: 合格・不合格の理由が出る。結果が無い時は「測定していません」", verdictText(r) === "視線の周期が、バーの周期と、合っています" && /周期が、バーの周期と、合っていません/.test(verdictText(wrong)) && verdictText(null) === "測定していません" && numberTexts(null).period === "—");
@@ -92,6 +92,15 @@ for (const T of [2, 3, 4]) {
   check("E27 まばたきのコマは、目のグラフでは切る(顔の位置は描く)。顔が見えないコマは、3つとも切る", blink.right.points[3].v === null && blink.head.points[3].v !== null && blink.head.points[4].v === null && blink.right.n === 3 && blink.head.n === 4, JSON.stringify(blink.head));
   const over = graphSeries([mk({ sR: 0.2 }), mk({ t: 0.1, sR: -0.2 })]);
   check("E28 目盛り(±0.05)を超えると over。文に、超えたことと、最大が出る。超えなければ、出ない", over.right.over && /超えた所があります\(最大 0\.200\)/.test(graphText(over.right)) && !over.left.over && !/超え/.test(graphText(over.left)) && graphText(graphSeries([]).head) === "—", graphText(over.right));
+}
+// ---- 顔の位置は、顔の横幅の両端(234, 454)で決める ----
+{
+  const frame = { w: 640, h: 480 }, g = (o) => gazeSample(makeEyes({ frame, ...o }), 640, 480);
+  const base = g({}), edge = g({ edgeX: 24 });
+  check("E30 顔の位置は、234 と 454 の真ん中。端の点だけが 24 画素動くと、顔の位置も 24 画素動く(目の測定は変わらない)", near(base.hx, 320, 1e-6) && near(edge.hx - base.hx, 24, 1e-6) && near(edge.s, base.s, 1e-9) && near(edge.width, base.width, 1e-9), JSON.stringify([base.hx, edge.hx]));
+  const lm = makeEyes({ frame });
+  for (const i of [33, 133, 362, 263, 468, 473, 159, 145, 386, 374]) lm[i] = { ...lm[i], x: lm[i].x + 0.05 };
+  check("E31 目の点だけが動いても、顔の位置は変わらない", near(gazeSample(lm, 640, 480).hx, base.hx, 1e-6));
 }
 console.log(failures.length ? "\n失敗: " + failures.length : "\nすべて OK");
 process.exit(failures.length ? 1 : 0);

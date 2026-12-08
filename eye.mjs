@@ -25,6 +25,9 @@ export const LM = {
   leftEye: { iris: 473, a: 362, b: 263, upper: 386, lower: 374 },
 };
 
+// 顔の位置に使う点: 顔の横幅の両端(本人の右の端 234、左の端 454)。この2点の真ん中の動きを、顔の動きにする
+export const FACE_EDGE = [234, 454];
+
 export const barPosition = (t, period) => Math.sin((2 * Math.PI * t) / period);
 
 // 1つの目: 黒目が、2つの端の線(a → b)の、どこにあるか(0 = a、1 = b)を、端の線の向きで測る(顔が傾いても、変わらない)
@@ -35,17 +38,18 @@ function oneEye(lm, e, vw, vh) {
   const dx = b.x - a.x, dy = b.y - a.y, w = Math.hypot(dx, dy);
   if (!(w > 4)) return null;
   const r = ((iris.x - a.x) * dx + (iris.y - a.y) * dy) / (w * w);
-  return { s: 0.5 - r, open: Math.hypot(up.x - lo.x, up.y - lo.y) / w, width: w, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+  return { s: 0.5 - r, open: Math.hypot(up.x - lo.x, up.y - lo.y) / w, width: w };
 }
 
 // 顔の点(0〜1 の座標、478個)から、いまのコマの視線。顔が無い・目の点が足りない時は null
-//   s: 左右の目の平均  open: 目の開き(小さい方)  ok: まばたきでない  width: 目の幅(画素の平均)  hx, hy: 両目の真ん中(画素)
+//   s: 左右の目の平均  open: 目の開き(小さい方)  ok: まばたきでない  width: 目の幅(画素の平均)  hx, hy: 顔の横幅の両端の真ん中(画素)
 export function gazeSample(lm, vw, vh, opt = EYE) {
   if (!lm || lm.length < 478) return null;
   const R = oneEye(lm, LM.rightEye, vw, vh), L = oneEye(lm, LM.leftEye, vw, vh);
-  if (!R || !L) return null;
+  const [A, B] = FACE_EDGE.map((i) => lm[i]);
+  if (!R || !L || !A || !B) return null;
   const open = Math.min(R.open, L.open);
-  return { s: (R.s + L.s) / 2, sR: R.s, sL: L.s, open, ok: open >= opt.blinkOpen, width: (R.width + L.width) / 2, hx: (R.cx + L.cx) / 2, hy: (R.cy + L.cy) / 2 };
+  return { s: (R.s + L.s) / 2, sR: R.s, sL: L.s, open, ok: open >= opt.blinkOpen, width: (R.width + L.width) / 2, hx: ((A.x + B.x) / 2) * vw, hy: ((A.y + B.y) / 2) * vh };
 }
 
 // ---- 正弦波の当てはめ ----
@@ -118,7 +122,7 @@ export function analyze(samples, barPeriod, opt = EYE) {
     lagSec: (-bar.phase / (2 * Math.PI)) * barPeriod,   // バーに、視線が、遅れる秒数(正 = 遅れ)。バーと同じ向きの時だけ意味がある
     direction: Math.abs(wrap(bar.phase)) <= Math.PI / 2 ? "same" : "reverse",
   });
-  // 頭の動き: 両目の真ん中の位置の、往復の幅(目の幅に対する割合)
+  // 頭の動き: 顔の横幅の両端の真ん中の位置の、往復の幅(目の幅に対する割合)
   const hx = good.map((x) => x.hx).filter(Number.isFinite), hy = good.map((x) => x.hy).filter(Number.isFinite), wd = good.map((x) => x.width).filter(Number.isFinite);
   if (hx.length && hy.length && wd.length) {
     const rng = (v) => Math.max(...v) - Math.min(...v), w = wd.reduce((p, v) => p + v, 0) / wd.length;
@@ -165,7 +169,7 @@ export function numberTexts(r) {
 export const GRAPH_RANGE = 0.05;   // 縦軸は ±0.05 に固定(目の幅を 1 とした割合)
 
 // samples から、3つのグラフの点を作る。どれも、測定中の平均の位置を 0 とし、画面の右(使う人の右)をプラスとする。
-//   head: 顔の左右の動き(両目の真ん中の位置。目の幅で割る)  right: 右目の視線  left: 左目の視線(使う人から見た右・左)
+//   head: 顔の左右の動き(顔の横幅の両端の真ん中の位置。目の幅で割る)  right: 右目の視線  left: 左目の視線(使う人から見た右・左)
 //   points の v が null の所は、顔が見えない・まばたきで、線を切る。 span: 最大と最小の差  peak: 0 からの最大  over: 目盛りを超えた
 export function graphSeries(samples, range = GRAPH_RANGE) {
   const seen = (p) => Number.isFinite(p.hx) && p.width > 0;                              // 顔が見えたコマ(まばたきでも、顔の位置は分かる)
