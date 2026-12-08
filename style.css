@@ -27,6 +27,11 @@ button:disabled, select:disabled { opacity: 0.45; cursor: default; }
 #stage { position: relative; width: 100%; background: #000; border-radius: 8px; overflow: hidden; }
 #video { display: block; width: 100%; height: auto; transform: scaleX(-1); }
 #overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: scaleX(-1); }
+.eyes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.eyes figure { margin: 0; text-align: center; font-size: 14px; }
+.eyes canvas { display: block; width: 100%; height: auto; background: #000; border-radius: 8px; }
+figcaption.right { color: #00e5ff; }
+figcaption.left { color: #ff8ad8; }
 .verdict { margin: 0 0 8px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-weight: bold; }
 .verdict.ok { border-color: var(--ok); color: var(--ok); }
 .verdict.ng { border-color: var(--ng); color: var(--ng); }
@@ -35,4 +40,4 @@ dt { color: var(--sub); }
 dd { margin: 0; font-weight: bold; text-align: right; }
 .wave { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .tips { padding-left: 20px; }
-@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } #track { height: 110px; } }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } #track { height: 110px; } .eyes { grid-template-columns: minmax(0, 1fr); } }

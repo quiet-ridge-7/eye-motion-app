@@ -52,6 +52,22 @@ export function gazeSample(lm, vw, vh, opt = EYE) {
   return { s: (R.s + L.s) / 2, sR: R.s, sL: L.s, open, ok: open >= opt.blinkOpen, width: (R.width + L.width) / 2, hx: ((A.x + B.x) / 2) * vw, hy: ((A.y + B.y) / 2) * vh };
 }
 
+// ---- 目の拡大表示 ----
+// 目の両端(目尻と目頭)が、いつも表示の同じ2点に来るように、移動・回転・拡大する。向きは鏡(左右反転)
+export const EYE_VIEW = { w: 480, h: 240, span: 0.7 };   // span: 目の両端の間が、表示の幅のどれだけか
+
+//   戻り値: { scale, angle, mid }(映像を描く時の変換)と、表示の上の a, b, iris の位置。点が足りなければ null
+export function eyeView(lm, e, vw, vh, view = EYE_VIEW) {
+  const P = (i) => (lm?.[i] ? { x: lm[i].x * vw, y: lm[i].y * vh } : null);
+  const a = P(e.a), b = P(e.b), iris = P(e.iris);
+  if (!a || !b || !iris) return null;
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+  if (!(len > 4)) return null;
+  const scale = (view.w * view.span) / len, mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const map = (p) => { const x = p.x - mid.x, y = p.y - mid.y; return { x: view.w / 2 - (scale * (x * dx + y * dy)) / len, y: view.h / 2 + (scale * (y * dx - x * dy)) / len }; };
+  return { scale, angle: Math.atan2(dy, dx), mid, a: map(a), b: map(b), iris: map(iris) };
+}
+
 // ---- 正弦波の当てはめ ----
 // 周波数 f(Hz)を決めて、y ≈ a sin + b cos + c を、最小二乗で当てはめる。 戻り値: 係数と、残りの二乗の和
 function fitAt(ts, ys, f) {

@@ -73,6 +73,21 @@ try {
       const q = new URLSearchParams(location.search), num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
       import("./test_face.mjs").then((m) => { window.__makeEyes = m.makeEyes; });
       let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+      if (location.search.includes("dots=1")) {
+        const eyes = () => window.__makeEyes({ frame: { w: 640, h: 480 }, roll: window.__roll ?? 18, shiftX: window.__shift ?? 40, eyeW: window.__eyeW ?? 40, s: 0.2 });
+        let last = null;
+        navigator.mediaDevices.getUserMedia = () => {
+          const cv = document.createElement("canvas"); cv.width = 640; cv.height = 480; const g = cv.getContext("2d");
+          setInterval(() => {
+            g.fillStyle = "#888"; g.fillRect(0, 0, 640, 480);
+            if (!window.__makeEyes) return;
+            last = eyes();
+            for (const [i, color] of [[33, "#f00"], [133, "#0f0"], [468, "#00f"]]) { g.fillStyle = color; g.beginPath(); g.arc(last[i].x * 640, last[i].y * 480, 5, 0, 2 * Math.PI); g.fill(); }
+          }, 100);
+          return Promise.resolve(cv.captureStream(30));
+        };
+        window.__FACE_FAKE__ = { detectForVideo: () => ({ faceLandmarks: last ? [last] : [] }) };
+      } else
       window.__FACE_FAKE__ = { detectForVideo() {
         if (!window.__makeEyes || q.get("noface") === "1") return { faceLandmarks: [] };
         const e = window.__eye ? window.__eye() : null, run = e && e.phase === "run", t = run ? (performance.now() - e.t0) / 1000 : 0;
@@ -180,6 +195,21 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await sleep(500);
   check("C1 狭い画面(390)でも、横にはみ出さない", (await ev(`document.documentElement.scrollWidth`)) <= 390, String(await ev(`document.documentElement.scrollWidth`)));
+  // ---- D. 目の拡大表示(目の端と黒目の位置に、色の点を描いた映像) ----
+  await load("?fake=1&dots=1");
+  await waitFor(`window.__eye().hasFace`, "色の点の映像");
+  const dot = (x, y) => ev(`Array.from(document.getElementById("eyeViewR").getContext("2d").getImageData(${x}, ${y}, 1, 1).data).slice(0, 3)`);
+  const isColor = (p, k) => p[k] > 180 && p.filter((_, i) => i !== k).every((v) => v < 90);
+  const views = [];
+  for (const [roll, shift, eyeW] of [[18, 40, 40], [-25, -60, 55]]) {
+    await ev(`window.__roll = ${roll}; window.__shift = ${shift}; window.__eyeW = ${eyeW}; true`); await sleep(900);
+    views.push([await dot(408, 120), await dot(72, 120), await dot(307, 120)]);
+  }
+  check("D1 拡大表示: 顔の傾き・位置・大きさを変えても、目尻(赤)と目頭(緑)は同じ位置。黒目(青)は、使う人の右を見ると右寄り", views.every(([a, b, i]) => isColor(a, 0) && isColor(b, 1) && isColor(i, 2)), JSON.stringify(views));
+  await load("?fake=1&noface=1");
+  await sleep(1500);
+  check("D2 顔が見えない時は、拡大表示に映像を出さない(黒い所に文字)", (await ev(`(() => { const d = document.getElementById("eyeViewR").getContext("2d").getImageData(0, 0, 480, 40).data; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 0) return false; return true; })()`)));
+
   check("C2 外部への通信がない", [...hosts].every((h) => h === "127.0.0.1:" + HTTP_PORT), [...hosts].join(" "));
   check("C3 画面のエラーがない", pageErrors.length === 0, pageErrors.join(" | "));
 } catch (e) {

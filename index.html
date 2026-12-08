@@ -24,6 +24,11 @@
       <button id="cancel" type="button" hidden>中止</button>
     </div>
     <p id="status" class="note">カメラを準備しています</p>
+    <div class="eyes">
+      <figure><canvas id="eyeViewL" width="480" height="240"></canvas><figcaption class="left">左目(あなたの左目)</figcaption></figure>
+      <figure><canvas id="eyeViewR" width="480" height="240"></canvas><figcaption class="right">右目(あなたの右目)</figcaption></figure>
+    </div>
+    <p class="note">拡大表示は、目尻と目頭がいつも同じ位置(白い短い線の間)に来るようにしています。水色の短い線が黒目の中心、真ん中の白い短い線が目の中央です。測定中は、ここではなく、バーを見てください。</p>
     <div class="cols">
       <section>
         <div id="stage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>

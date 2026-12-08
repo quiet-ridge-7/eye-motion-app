@@ -1,8 +1,8 @@
 // app.js — バーを動かす画面、カメラ、黒目の位置の測定、結果の表示。計算は eye.mjs。
-import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_RANGE } from "./eye.mjs";
+import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_RANGE, eyeView, EYE_VIEW } from "./eye.mjs";
 import { createFaceLandmarker } from "./face_setup.mjs";
 
-export const VERSION = "E1-4";
+export const VERSION = "E1-5";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);
@@ -109,7 +109,23 @@ function onFrame(now) {
     if (t < EYE.duration) state.samples.push({ t, s: g ? g.s : NaN, ok: !!g && g.ok, sR: g?.sR, sL: g?.sL, hx: g?.hx, hy: g?.hy, width: g?.width });
   }
   drawOverlay(vw, vh);
+  drawEye("eyeViewL", LM.leftEye, vw, vh); drawEye("eyeViewR", LM.rightEye, vw, vh);
   setText("live", g ? "いまの視線: " + (g.s >= 0 ? "+" : "") + g.s.toFixed(2) + "(目の幅に対する割合。+ が画面の右)  目の開き " + g.open.toFixed(2) + (g.ok ? "" : "(まばたき)") : "いまの視線: —(顔か目が見えません)");
+}
+
+// 片目の拡大表示。目の上に線が重ならないように、目印は上と下の端の短い線だけにする
+function drawEye(id, e, vw, vh) {
+  const c = $(id), ctx = c.getContext("2d"), W = EYE_VIEW.w, H = EYE_VIEW.h, v = state.lm ? eyeView(state.lm, e, vw, vh) : null;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  if (!v) { ctx.fillStyle = "#9aa8ba"; ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.fillText("目が見えません", W / 2, H / 2); return; }
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(-v.scale, v.scale); ctx.rotate(-v.angle); ctx.translate(-v.mid.x, -v.mid.y);
+  ctx.drawImage(video, 0, 0, vw, vh);
+  ctx.restore();
+  const tick = (x, color, width, y0, y1) => { ctx.fillStyle = color; ctx.fillRect(x - width / 2, y0, width, y1 - y0); };
+  for (const p of [v.a, v.b]) { tick(p.x, "#fff", 3, H / 2 - 52, H / 2 - 34); tick(p.x, "#fff", 3, H / 2 + 34, H / 2 + 52); }   // 目の両端(固定)
+  tick(W / 2, "#fff", 2, 0, 28); tick(W / 2, "#fff", 2, H - 28, H);                  // 目の中央
+  tick(v.iris.x, "#00e5ff", 3, 0, 40); tick(v.iris.x, "#00e5ff", 3, H - 40, H);      // 黒目の中心
 }
 
 // 映像の上に、黒目(水色)と、目の端(白)を描く。映像は左右反転して見せ、この絵も、同じように反転する

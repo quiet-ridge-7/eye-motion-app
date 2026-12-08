@@ -1,5 +1,5 @@
 // eye_test.mjs — 視線の測定と、周期・大きさの計算の試験。  実行: node eye_test.mjs
-import { EYE, LM, barPosition, gazeSample, fitSine, fitFixed, analyze, verdictText, numberTexts, graphSeries, graphText, GRAPH_RANGE } from "./eye.mjs";
+import { EYE, LM, barPosition, gazeSample, fitSine, fitFixed, analyze, verdictText, numberTexts, graphSeries, graphText, GRAPH_RANGE, eyeView, EYE_VIEW } from "./eye.mjs";
 import { makeEyes } from "./test_face.mjs";
 
 const failures = [];
@@ -101,6 +101,16 @@ for (const T of [2, 3, 4]) {
   const lm = makeEyes({ frame });
   for (const i of [33, 133, 362, 263, 468, 473, 159, 145, 386, 374]) lm[i] = { ...lm[i], x: lm[i].x + 0.05 };
   check("E31 目の点だけが動いても、顔の位置は変わらない", near(gazeSample(lm, 640, 480).hx, base.hx, 1e-6));
+}
+// ---- 目の拡大表示 ----
+{
+  const frame = { w: 640, h: 480 }, v = (o, e = LM.rightEye) => eyeView(makeEyes({ frame, ...o }), e, 640, 480);
+  const fixed = (q) => near(q.a.x, 408, 1e-6) && near(q.b.x, 72, 1e-6) && near(q.a.y, 120, 1e-6) && near(q.b.y, 120, 1e-6);
+  const list = [v({}), v({ shiftX: 90, shiftY: -40 }), v({ roll: 20 }), v({ eyeW: 60 }), v({ roll: -15, shiftX: -50 }, LM.leftEye)];
+  check("E32 顔の位置・傾き・大きさが変わっても、目の両端は、いつも表示の同じ2点(15% と 85%、高さの真ん中)", EYE_VIEW.w === 480 && list.every(fixed), JSON.stringify(list.map((q) => [q.a, q.b])));
+  const c = v({ s: 0 }), r = v({ s: 0.2 }), tilted = v({ s: 0.2, roll: 20 });
+  check("E33 黒目の中心: 真ん中なら表示の中央。使う人の右を見ると、鏡なので表示の右へ(目の幅の 0.2 = 67 画素)。傾いても同じ", near(c.iris.x, 240, 1e-6) && near(r.iris.x - 240, 0.2 * 336, 1e-6) && near(tilted.iris.x, r.iris.x, 1e-6) && near(tilted.iris.y, 120, 1e-6), JSON.stringify([c.iris, r.iris, tilted.iris]));
+  check("E34 点が無い時は null", eyeView(null, LM.rightEye, 640, 480) === null);
 }
 console.log(failures.length ? "\n失敗: " + failures.length : "\nすべて OK");
 process.exit(failures.length ? 1 : 0);
