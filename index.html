@@ -22,13 +22,14 @@
       <select id="period"></select>
       <button id="start" type="button" disabled>測定開始</button>
       <button id="cancel" type="button" hidden>中止</button>
+      <label class="check"><input id="marks" type="checkbox">目の特徴点を表示する</label>
     </div>
     <p id="status" class="note">カメラを準備しています</p>
     <div class="eyes">
       <figure><canvas id="eyeViewL" width="480" height="240"></canvas><figcaption class="left">左目(あなたの左目)</figcaption></figure>
       <figure><canvas id="eyeViewR" width="480" height="240"></canvas><figcaption class="right">右目(あなたの右目)</figcaption></figure>
     </div>
-    <p class="note">拡大表示は、目尻と目頭がいつも同じ位置(白い短い線の間)に来るようにしています。水色の短い線が黒目の中心、真ん中の白い短い線が目の中央です。測定中は、ここではなく、バーを見てください。</p>
+    <p class="note">拡大表示は、目尻と目頭がいつも同じ位置に来るようにしています。「目の特徴点を表示する」にチェックを入れると、白い短い線(目の両端と中央)と、水色の短い線(黒目の中心)が出ます。映像の上の点も出ます。測定中は、ここではなく、バーを見てください。</p>
     <div class="cols">
       <section>
         <div id="stage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>
@@ -50,19 +51,19 @@
         </dl>
       </section>
     </div>
-    <h2>波形(目の幅を 1 とした割合。上が画面の右。縦軸はグラフごとに違います)</h2>
+    <h2>波形(目の幅を 1 とした割合。上が画面の右。右目と左目は同じ縦軸。顔の動きは別の縦軸)</h2>
     <p id="waveNote" class="note">測定の前です</p>
-    <h3 class="head">顔の動き(左右)</h3>
-    <p id="headNote" class="note">—</p>
-    <canvas id="waveHead" class="wave" width="900" height="160"></canvas>
     <h3 class="right">右目(あなたの右目)</h3>
     <p id="rNote" class="note">—</p>
     <canvas id="waveR" class="wave" width="900" height="160"></canvas>
     <h3 class="left">左目(あなたの左目)</h3>
     <p id="lNote" class="note">—</p>
     <canvas id="waveL" class="wave" width="900" height="160"></canvas>
+    <h3 class="head">顔の動き(左右)</h3>
+    <p id="headNote" class="note">—</p>
+    <canvas id="waveHead" class="wave" width="900" height="160"></canvas>
     <ul class="tips">
-      <li>3つのグラフとも、0 は測定中の平均の位置です。顔の動きは、顔の横幅の両端の点(234 と 454)の真ん中の、左右の位置を、目の幅の平均で割った値です。白い線はバーの位置(形だけ。大きさは、そろえていません)。目のグラフの黄色の点線は、当てはめた正弦波です。縦軸は、グラフごとに、いちばん大きい値が 2/3 の高さになるように決めます(小さい揺れも大きく見えるので、数字も見てください)。</li>
+      <li>3つのグラフとも、0 は測定中の平均の位置です。顔の動きは、顔の横幅の両端の点(234 と 454)の真ん中の、左右の位置を、目の幅の平均で割った値です。白い線はバーの位置(形だけ。大きさは、そろえていません)。目のグラフの黄色の点線は、当てはめた正弦波です。縦軸は、いちばん大きい値が 2/3 の高さになるように決めます。右目と左目は、大きい方に合わせて同じ縦軸にします(小さい揺れも大きく見えるので、数字も見てください)。</li>
       <li>画面から 50〜60cm はなれて、顔を正面に向け、頭を動かさずに、目だけでバーを追ってください。</li>
       <li>周期と大きさは、正弦波を当てはめて出します。判定の基準(周期の差 10% 以内など)は、仮の値です。</li>
     </ul>

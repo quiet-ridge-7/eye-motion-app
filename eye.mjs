@@ -182,7 +182,7 @@ export function numberTexts(r) {
 }
 
 // ---- 波形のグラフ(顔の動き・右目・左目) ----
-// 縦軸は、グラフごとに、いちばん大きい値(0 からの最大)が、目盛りの 2/3 の高さになるように決める
+// 縦軸は、いちばん大きい値(0 からの最大)が、目盛りの 2/3 の高さになるように決める。右目と左目は同じ縦軸(大きい方に合わせる)
 export const GRAPH_FILL = 2 / 3;
 export const graphRange = (peak) => (peak > 0 ? Math.max(peak / GRAPH_FILL, 0.001) : 0.1);   // 値が無い時は ±0.1
 
@@ -201,11 +201,10 @@ export function graphSeries(samples) {
     const peak = vs.length ? Math.max(...vs.map(Math.abs)) : 0;
     return { points, n: vs.length, span: vs.length ? Math.max(...vs) - Math.min(...vs) : 0, peak, range: graphRange(peak) };
   };
-  return {
-    head: make(seen, (p) => (hx - p.hx) / w),   // カメラの映像では、使う人の右は、画像の左(x が小さい)
-    right: make(open, (p) => p.sR - mR),
-    left: make(open, (p) => p.sL - mL),
-  };
+  const head = make(seen, (p) => (hx - p.hx) / w);   // カメラの映像では、使う人の右は、画像の左(x が小さい)
+  const right = make(open, (p) => p.sR - mR), left = make(open, (p) => p.sL - mL);
+  right.range = left.range = graphRange(Math.max(right.peak, left.peak));   // 見ただけで大きさを比べられるように
+  return { head, right, left };
 }
 
 // グラフの上の一行

@@ -17,6 +17,7 @@ h3 + .note { margin: 0 0 4px; }
 #guide { margin: 8px 0; padding: 10px 12px; min-height: 3.4em; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 17px; font-weight: bold; white-space: pre-line; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .controls label { font-size: 14px; }
+.controls .check { display: flex; align-items: center; gap: 6px; }
 select, button { font: inherit; font-size: 16px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
 button { font-weight: bold; background: #1d5fa8; border-color: var(--blue); cursor: pointer; }
 button:disabled, select:disabled { opacity: 0.45; cursor: default; }

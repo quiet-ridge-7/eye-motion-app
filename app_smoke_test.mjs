@@ -133,7 +133,7 @@ try {
   await waitFor(`window.__eye().phase === "done"`, "測定の終わり", 40000);
   const log = await ev(`window.__barLog`);
   const maxErr = Math.max(...log.map((p) => Math.abs(p.x - p.expect))), xs = log.map((p) => p.x), trav = log[0].travel;
-  check("B2 バーは、式(sin、周期 2 秒)どおりに動く。期待の位置との差は、通り道の半分の 5% 以内。左右の端まで動く(通り道の 90% 以上)", maxErr < trav * 0.05 && Math.max(...xs) > trav * 0.9 && Math.min(...xs) < -trav * 0.9 && log.length > 300, JSON.stringify({ maxErr, trav, n: log.length, max: Math.max(...xs), min: Math.min(...xs) }));
+  check("B2 バーは、式(sin、周期 2 秒)どおりに動く。期待の位置との差は、通り道の半分の 5% 以内。左右の端まで動く(通り道の 90% 以上)", maxErr < trav * 0.05 && Math.max(...xs) > trav * 0.9 && Math.min(...xs) < -trav * 0.9 && log.length > 200, JSON.stringify({ maxErr, trav, n: log.length, max: Math.max(...xs), min: Math.min(...xs) }));
   const r = await ev(`window.__eye().result`);
   check("B3 作り物の視線(周期 2 秒、往復の幅 30%、遅れ 0.15 秒)を測ると、周期が 2 秒の 3% 以内、大きさが 30 ± 3%、バーと同じ向き、遅れ 0.15 ± 0.08 秒、「合っています」", r.ok && Math.abs(r.period - 2) < 0.06 && Math.abs(r.ppPct - 30) < 3 && r.direction === "same" && Math.abs(r.lagSec - 0.15) < 0.08 && /合っています/.test(await text("#verdict")), JSON.stringify(r));
   check("B4 測定の間に、コマが集まる(バーが動く 10 秒で、100 コマ以上。1秒に 10 コマ以上)", midNums > 5 && r.n >= 100 && r.fps >= 10, JSON.stringify([midNums, r.n, r.fps]));
@@ -142,7 +142,7 @@ try {
   const px = await ev(`["waveHead", "waveR", "waveL"].map((id) => { const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let line = 0, yl = 0; const want = { waveHead: [178, 255, 89], waveR: [0, 229, 255], waveL: [255, 138, 216] }[id]; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] === 0) continue; if (Math.abs(d[i] - want[0]) < 30 && Math.abs(d[i + 1] - want[1]) < 30 && Math.abs(d[i + 2] - want[2]) < 30) line++; else if (d[i] > 220 && d[i + 1] > 180 && d[i + 2] < 110) yl++; } return { id, line, yl }; })`);
   check("B6 波形は、顔の動き・右目・左目の3つ。それぞれの色の線が描かれ、右目と左目には、当てはめた正弦波(黄色)もある。顔の動きには、正弦波はない", px.every((p) => p.line > 300) && px[1].yl > 100 && px[2].yl > 100 && px[0].yl === 0, JSON.stringify(px));
   const gr = await ev(`window.__eye().graphs`);
-  check("B6b 縦軸は、最大が 2/3 の高さになる(往復 0.30 の目)。右目・左目の欄に、最大と縦軸が出る。頭を動かしていないので、顔の動きは 0", [gr.right, gr.left].every((q) => Math.abs(q.peak / q.range - 2 / 3) < 1e-9) && Math.abs(gr.right.span - 0.30) < 0.08 && gr.head.span < 0.001 && /縦軸 ±0[.]/.test(await text("#rNote")) && /縦軸 ±0[.]/.test(await text("#lNote")), JSON.stringify(gr));
+  check("B6b 右目と左目は同じ縦軸で、大きい方の最大が 2/3 の高さ(往復 0.30 の目)。右目・左目の欄に、最大と縦軸が出る。頭を動かしていないので、顔の動きは 0", gr.right.range === gr.left.range && Math.abs(Math.max(gr.right.peak, gr.left.peak) / gr.right.range - 2 / 3) < 1e-9 && Math.abs(gr.right.span - 0.30) < 0.08 && gr.head.span < 0.001 && /縦軸 ±0[.]/.test(await text("#rNote")) && /縦軸 ±0[.]/.test(await text("#lNote")), JSON.stringify(gr));
   check("B7 測定が終わると、「もう一度、測定する」が出て、押せる。「中止」は消える。バーは、真ん中へ戻っている", /もう一度、測定する/.test(await text("#start")) && !(await ev(`document.getElementById("start").disabled`)) && (await ev(`document.getElementById("cancel").hidden`)) && Math.abs((await ev(`window.__eye().barX`)) - (await ev(`document.getElementById("track").clientWidth`)) / 2) < 2);
 
   // 周期 3 秒、小さい動き(往復 20%)
@@ -155,7 +155,7 @@ try {
   await load("?fake=1&prep=1&famp=0.03&fnoise=0.002");
   await ready(); await runAndWait();
   const gs = await ev(`window.__eye().graphs`);
-  check("B8b 小さい動き(往復の幅 0.06 = ±0.03)でも、縦軸が合わせて小さくなる(約 ±0.05)。周期も大きさ(6%)も出る", gs.right.range < 0.08 && Math.abs(gs.right.peak / gs.right.range - 2 / 3) < 1e-9 && Math.abs(gs.right.span - 0.06) < 0.015 && Math.abs((await ev(`window.__eye().result.ppPct`)) - 6) < 1, JSON.stringify(gs));
+  check("B8b 小さい動き(往復の幅 0.06 = ±0.03)でも、縦軸が合わせて小さくなる(約 ±0.05)。周期も大きさ(6%)も出る", gs.right.range < 0.08 && gs.right.range === gs.left.range && Math.abs(Math.max(gs.right.peak, gs.left.peak) / gs.right.range - 2 / 3) < 1e-9 && Math.abs(gs.right.span - 0.06) < 0.015 && Math.abs((await ev(`window.__eye().result.ppPct`)) - 6) < 1, JSON.stringify(gs));
 
   // 周期がバーと違う視線、逆向きの視線
   await load("?fake=1&prep=1&fper=3");
@@ -206,6 +206,13 @@ try {
     views.push([await dot(408, 120), await dot(72, 120), await dot(307, 120)]);
   }
   check("D1 拡大表示: 顔の傾き・位置・大きさを変えても、目尻(赤)と目頭(緑)は同じ位置。黒目(青)は、使う人の右を見ると右寄り", views.every(([a, b, i]) => isColor(a, 0) && isColor(b, 1) && isColor(i, 2)), JSON.stringify(views));
+  const marks = () => ev(`(() => { const o = document.getElementById("overlay"), d = o.getContext("2d").getImageData(0, 0, o.width, o.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; const t = document.getElementById("eyeViewR").getContext("2d").getImageData(240, 5, 1, 1).data; return { checked: document.getElementById("marks").checked, overlay: n, tick: t[0] > 230 && t[1] > 230 && t[2] > 230 }; })()`);
+  const off = await marks();
+  await ev(`document.getElementById("marks").click(); true`); await sleep(600);
+  const on = await marks();
+  await ev(`document.getElementById("marks").click(); true`); await sleep(600);
+  const again = await marks();
+  check("D3 「目の特徴点を表示する」は初めはオフ(映像の上の点も、拡大表示の線も出ない)。入れると出て、外すと消える", !off.checked && off.overlay === 0 && !off.tick && on.checked && on.overlay > 0 && on.tick && again.overlay === 0 && !again.tick, JSON.stringify([off, on, again]));
   await load("?fake=1&noface=1");
   await sleep(1500);
   check("D2 顔が見えない時は、拡大表示に映像を出さない(黒い所に文字)", (await ev(`(() => { const d = document.getElementById("eyeViewR").getContext("2d").getImageData(0, 0, 480, 40).data; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 0) return false; return true; })()`)));

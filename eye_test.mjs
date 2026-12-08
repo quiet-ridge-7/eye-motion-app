@@ -91,7 +91,7 @@ for (const T of [2, 3, 4]) {
   const blink = graphSeries([...s, mk({ t: 0.3, ok: false, sR: 0.9, sL: 0.9, hx: 320 }), { t: 0.4, ok: false, sR: undefined, sL: undefined, hx: undefined, width: undefined }]);
   check("E27 まばたきのコマは、目のグラフでは切る(顔の位置は描く)。顔が見えないコマは、3つとも切る", blink.right.points[3].v === null && blink.head.points[3].v !== null && blink.head.points[4].v === null && blink.right.n === 3 && blink.head.n === 4, JSON.stringify(blink.head));
   const over = graphSeries([mk({ sR: 0.2 }), mk({ t: 0.1, sR: -0.2 })]);
-  check("E28 縦軸は、グラフごとに、最大が 2/3 の高さ(右目 0.2 → ±0.3、左目 動きなし → ±0.1)。文に最大と縦軸が出る", GRAPH_FILL === 2 / 3 && near(over.right.range, 0.3, 1e-9) && near(over.right.peak / over.right.range, 2 / 3, 1e-9) && over.left.range === 0.1 && graphRange(0.00001) === 0.001 && /0 からの最大 0.200 [/] 縦軸 ±0.300$/.test(graphText(over.right)) && graphText(graphSeries([]).head) === "—", graphText(over.right));
+  check("E28 縦軸は、最大が 2/3 の高さ。右目と左目は大きい方に合わせる(右目 0.2、左目 動きなし → どちらも ±0.3)。文に最大と縦軸が出る", GRAPH_FILL === 2 / 3 && near(over.right.range, 0.3, 1e-9) && near(over.right.peak / over.right.range, 2 / 3, 1e-9) && near(over.left.range, 0.3, 1e-9) && graphSeries([mk({ sL: 0.4 }), mk({ t: 0.1, sL: -0.4 })]).right.range === graphRange(0.4) && near(graphSeries([mk({ hx: 300 }), mk({ t: 0.1, hx: 340, sR: 0.2 })]).head.range, 0.75, 1e-9) && graphRange(0.00001) === 0.001 && /0 からの最大 0.200 [/] 縦軸 ±0.300$/.test(graphText(over.right)) && graphText(graphSeries([]).head) === "—", graphText(over.right));
 }
 // ---- 顔の位置は、顔の横幅の両端(234, 454)で決める ----
 {

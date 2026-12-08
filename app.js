@@ -2,7 +2,7 @@
 import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_FILL, eyeView, EYE_VIEW } from "./eye.mjs";
 import { createFaceLandmarker } from "./face_setup.mjs";
 
-export const VERSION = "E1-6";
+export const VERSION = "E1-7";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);
@@ -122,6 +122,7 @@ function drawEye(id, e, vw, vh) {
   ctx.translate(W / 2, H / 2); ctx.scale(-v.scale, v.scale); ctx.rotate(-v.angle); ctx.translate(-v.mid.x, -v.mid.y);
   ctx.drawImage(video, 0, 0, vw, vh);
   ctx.restore();
+  if (!$("marks").checked) return;   // 目印は、チェックがある時だけ
   const tick = (x, color, width, y0, y1) => { ctx.fillStyle = color; ctx.fillRect(x - width / 2, y0, width, y1 - y0); };
   for (const p of [v.a, v.b]) { tick(p.x, "#fff", 3, H / 2 - 52, H / 2 - 34); tick(p.x, "#fff", 3, H / 2 + 34, H / 2 + 52); }   // 目の両端(固定)
   tick(W / 2, "#fff", 2, 0, 28); tick(W / 2, "#fff", 2, H - 28, H);                  // 目の中央
@@ -132,14 +133,14 @@ function drawEye(id, e, vw, vh) {
 function drawOverlay(vw, vh) {
   const k = vw / Math.max(1, overlay.clientWidth);
   octx.clearRect(0, 0, vw, vh);
-  if (!state.lm) return;
+  if (!state.lm || !$("marks").checked) return;
   for (const e of [LM.rightEye, LM.leftEye]) {
     for (const i of [e.a, e.b]) { octx.fillStyle = "#fff"; octx.beginPath(); octx.arc(state.lm[i].x * vw, state.lm[i].y * vh, 2.5 * k, 0, 2 * Math.PI); octx.fill(); }
     octx.fillStyle = "#00e5ff"; octx.beginPath(); octx.arc(state.lm[e.iris].x * vw, state.lm[e.iris].y * vh, 3.5 * k, 0, 2 * Math.PI); octx.fill();
   }
 }
 
-// ---- 波形(顔の動き・右目・左目)。縦軸は、最大が 2/3 の高さになるように、グラフごとに調整。白はバー(形だけ)、目のグラフの黄色の点線は、当てはめた正弦波 ----
+// ---- 波形(顔の動き・右目・左目)。縦軸は、最大が 2/3 の高さになるように調整(右目と左目は同じ縦軸)。白はバー(形だけ)、目のグラフの黄色の点線は、当てはめた正弦波 ----
 function drawWave() {
   const series = graphSeries(state.samples);
   for (const g of GRAPHS) {
@@ -180,6 +181,7 @@ function drawGraph(canvas, data, g) {
 }
 
 // ---- つなぎ ----
+$("marks").checked = false;   // はじめはオフ(ブラウザーが前の状態を戻しても、オフから始める)
 $("period").innerHTML = EYE.periods.map((p) => '<option value="' + p + '">' + p + " 秒</option>").join("");
 $("period").value = String(state.period);
 $("period").addEventListener("change", () => { state.period = Number($("period").value); drawWave(); });
