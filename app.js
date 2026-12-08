@@ -2,7 +2,7 @@
 import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_RANGE } from "./eye.mjs";
 import { createFaceLandmarker } from "./face_setup.mjs";
 
-export const VERSION = "E1-3";
+export const VERSION = "E1-4";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);
@@ -123,7 +123,7 @@ function drawOverlay(vw, vh) {
   }
 }
 
-// ---- 波形(顔の動き・右目・左目)。縦軸は ±0.05 に固定。白はバー(形だけ)、目のグラフの黄色の点線は、当てはめた正弦波 ----
+// ---- 波形(顔の動き・右目・左目)。縦軸は ±0.1 に固定。白はバー(形だけ)、目のグラフの黄色の点線は、当てはめた正弦波 ----
 function drawWave() {
   const series = graphSeries(state.samples);
   for (const g of GRAPHS) {

@@ -127,7 +127,7 @@ try {
   const px = await ev(`["waveHead", "waveR", "waveL"].map((id) => { const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let line = 0, yl = 0; const want = { waveHead: [178, 255, 89], waveR: [0, 229, 255], waveL: [255, 138, 216] }[id]; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] === 0) continue; if (Math.abs(d[i] - want[0]) < 30 && Math.abs(d[i + 1] - want[1]) < 30 && Math.abs(d[i + 2] - want[2]) < 30) line++; else if (d[i] > 220 && d[i + 1] > 180 && d[i + 2] < 110) yl++; } return { id, line, yl }; })`);
   check("B6 波形は、顔の動き・右目・左目の3つ。それぞれの色の線が描かれ、右目と左目には、当てはめた正弦波(黄色)もある。顔の動きには、正弦波はない", px.every((p) => p.line > 300) && px[1].yl > 100 && px[2].yl > 100 && px[0].yl === 0, JSON.stringify(px));
   const gr = await ev(`window.__eye().graphs`);
-  check("B6b 目の動きが目盛り(±0.05)より大きい(往復 0.30)と、右目・左目の欄に、超えたことが出る。頭を動かしていないので、顔の動きは 0", gr.right.over && gr.left.over && Math.abs(gr.right.span - 0.30) < 0.08 && gr.head.span < 0.001 && /超えた所があります/.test(await text("#rNote")) && /超えた所があります/.test(await text("#lNote")) && !/超え/.test(await text("#headNote")), JSON.stringify(gr));
+  check("B6b 目の動きが目盛り(±0.1)より大きい(往復 0.30)と、右目・左目の欄に、超えたことが出る。頭を動かしていないので、顔の動きは 0", gr.right.over && gr.left.over && Math.abs(gr.right.span - 0.30) < 0.08 && gr.head.span < 0.001 && /超えた所があります/.test(await text("#rNote")) && /超えた所があります/.test(await text("#lNote")) && !/超え/.test(await text("#headNote")), JSON.stringify(gr));
   check("B7 測定が終わると、「もう一度、測定する」が出て、押せる。「中止」は消える。バーは、真ん中へ戻っている", /もう一度、測定する/.test(await text("#start")) && !(await ev(`document.getElementById("start").disabled`)) && (await ev(`document.getElementById("cancel").hidden`)) && Math.abs((await ev(`window.__eye().barX`)) - (await ev(`document.getElementById("track").clientWidth`)) / 2) < 2);
 
   // 周期 3 秒、小さい動き(往復 20%)
@@ -140,7 +140,7 @@ try {
   await load("?fake=1&prep=1&famp=0.03&fnoise=0.002");
   await ready(); await runAndWait();
   const gs = await ev(`window.__eye().graphs`);
-  check("B8b 小さい動き(往復の幅 0.06 = ±0.03)は、目盛り ±0.05 の中に収まり、超えた文は出ない。周期も大きさ(6%)も出る", !gs.right.over && !gs.left.over && Math.abs(gs.right.span - 0.06) < 0.015 && !/超え/.test(await text("#rNote")) && Math.abs((await ev(`window.__eye().result.ppPct`)) - 6) < 1, JSON.stringify(gs));
+  check("B8b 小さい動き(往復の幅 0.06 = ±0.03)は、目盛り ±0.1 の中に収まり、超えた文は出ない。周期も大きさ(6%)も出る", !gs.right.over && !gs.left.over && Math.abs(gs.right.span - 0.06) < 0.015 && !/超え/.test(await text("#rNote")) && Math.abs((await ev(`window.__eye().result.ppPct`)) - 6) < 1, JSON.stringify(gs));
 
   // 周期がバーと違う視線、逆向きの視線
   await load("?fake=1&prep=1&fper=3");
