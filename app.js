@@ -1,8 +1,8 @@
 // app.js — バーを動かす画面、カメラ、黒目の位置の測定、結果の表示。計算は eye.mjs。
-import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_RANGE, eyeView, EYE_VIEW } from "./eye.mjs";
+import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_FILL, eyeView, EYE_VIEW } from "./eye.mjs";
 import { createFaceLandmarker } from "./face_setup.mjs";
 
-export const VERSION = "E1-5";
+export const VERSION = "E1-6";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);
@@ -139,7 +139,7 @@ function drawOverlay(vw, vh) {
   }
 }
 
-// ---- 波形(顔の動き・右目・左目)。縦軸は ±0.1 に固定。白はバー(形だけ)、目のグラフの黄色の点線は、当てはめた正弦波 ----
+// ---- 波形(顔の動き・右目・左目)。縦軸は、最大が 2/3 の高さになるように、グラフごとに調整。白はバー(形だけ)、目のグラフの黄色の点線は、当てはめた正弦波 ----
 function drawWave() {
   const series = graphSeries(state.samples);
   for (const g of GRAPHS) {
@@ -148,16 +148,16 @@ function drawWave() {
   }
 }
 function drawGraph(canvas, data, g) {
-  const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height, padL = 48, padB = 20, plotW = W - padL - 8, plotH = H - padB - 8, mid = 8 + plotH / 2, R = GRAPH_RANGE;
+  const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height, padL = 48, padB = 20, plotW = W - padL - 8, plotH = H - padB - 8, mid = 8 + plotH / 2, R = data.range, M = R * GRAPH_FILL;
   ctx.clearRect(0, 0, W, H);
   const X = (t) => padL + (t / EYE.duration) * plotW;
-  const Y = (v) => mid - (Math.max(-R, Math.min(R, v)) / R) * (plotH / 2);   // 目盛りを超えた値は、端に描く
+  const Y = (v) => mid - (Math.max(-R, Math.min(R, v)) / R) * (plotH / 2);   // 念のため、端を超える値は端に描く
   ctx.font = "12px sans-serif"; ctx.fillStyle = "#9aa8ba"; ctx.strokeStyle = "#2c3746"; ctx.lineWidth = 1;
   for (let t = 0; t <= EYE.duration; t += 2) { ctx.beginPath(); ctx.moveTo(X(t), 8); ctx.lineTo(X(t), 8 + plotH); ctx.stroke(); ctx.fillText(t + "秒", X(t) - (t === EYE.duration ? 22 : 8), H - 5); }
-  for (const v of [R, R / 2, 0, -R / 2, -R]) { ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - 8, Y(v)); ctx.stroke(); ctx.fillText((v > 0 ? "+" : "") + (v === 0 ? "0" : v.toFixed(3)), 4, Y(v) + (v === R ? 8 : v === -R ? 0 : 4)); }
-  // バー(形だけ。±1 を、縦軸の端にそろえる)
+  for (const v of [R, M, 0, -M, -R]) { ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - 8, Y(v)); ctx.stroke(); ctx.fillText((v > 0 ? "+" : "") + (v === 0 ? "0" : v.toFixed(3)), 4, Y(v) + (v === R ? 8 : v === -R ? 0 : 4)); }
+  // バー(形だけ。±1 を、2/3 の高さにそろえる)
   ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 1.5; ctx.beginPath();
-  for (let i = 0; i <= 200; i++) { const t = (i / 200) * EYE.duration, y = Y(barPosition(t, state.period) * R); i ? ctx.lineTo(X(t), y) : ctx.moveTo(X(t), y); }
+  for (let i = 0; i <= 200; i++) { const t = (i / 200) * EYE.duration, y = Y(barPosition(t, state.period) * M); i ? ctx.lineTo(X(t), y) : ctx.moveTo(X(t), y); }
   ctx.stroke();
   // 測った値(顔が見えない・まばたきの所では、線を切る)
   ctx.strokeStyle = g.color; ctx.lineWidth = 2; ctx.beginPath();
@@ -188,7 +188,7 @@ $("cancel").addEventListener("click", () => cancelRun("中止しました"));
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelRun("画面が隠れたので、中止しました"); });
 window.__eye = () => ({
   phase: state.phase, model: !!state.model, n: state.samples.length, t0: state.t0, period: state.period, live: state.live && { s: state.live.s, open: state.live.open }, hasFace: !!state.lm,
-  graphs: Object.fromEntries(Object.entries(graphSeries(state.samples)).map(([k, v]) => [k, { n: v.n, span: v.span, peak: v.peak, over: v.over }])),
+  graphs: Object.fromEntries(Object.entries(graphSeries(state.samples)).map(([k, v]) => [k, { n: v.n, span: v.span, peak: v.peak, range: v.range }])),
   result: state.result && JSON.parse(JSON.stringify(state.result)), barX: (() => { const b = $("bar"); return b.getBoundingClientRect().left + b.getBoundingClientRect().width / 2 - $("track").getBoundingClientRect().left; })(),
 });
 $("version").textContent = "版: " + VERSION;
