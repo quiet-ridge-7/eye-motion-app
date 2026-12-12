@@ -25,11 +25,6 @@
       <label class="check"><input id="marks" type="checkbox">目の特徴点を表示する</label>
     </div>
     <p id="status" class="note">カメラを準備しています</p>
-    <div class="eyes">
-      <figure><canvas id="eyeViewL" width="480" height="240"></canvas><figcaption class="left">左目(あなたの左目)</figcaption></figure>
-      <figure><canvas id="eyeViewR" width="480" height="240"></canvas><figcaption class="right">右目(あなたの右目)</figcaption></figure>
-    </div>
-    <p class="note">拡大表示は、目尻と目頭がいつも同じ位置に来るようにしています。「目の特徴点を表示する」にチェックを入れると、白い短い線(目の両端と中央)と、水色の短い線(黒目の中心)が出ます。映像の上の点も出ます。測定中は、ここではなく、バーを見てください。</p>
     <div class="cols">
       <section>
         <div id="stage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>
@@ -67,6 +62,11 @@
       <li>画面から 50〜60cm はなれて、顔を正面に向け、頭を動かさずに、目だけでバーを追ってください。</li>
       <li>周期と大きさは、正弦波を当てはめて出します。判定の基準(周期の差 10% 以内など)は、仮の値です。</li>
     </ul>
+    <div class="eyes">
+      <figure><canvas id="eyeViewL" width="480" height="240"></canvas><figcaption class="left">左目(あなたの左目)</figcaption></figure>
+      <figure><canvas id="eyeViewR" width="480" height="240"></canvas><figcaption class="right">右目(あなたの右目)</figcaption></figure>
+    </div>
+    <p class="note">拡大表示は、目尻と目頭がいつも同じ位置に来るようにしています。「目の特徴点を表示する」にチェックを入れると、白い短い線(目の両端と中央)と、水色の短い線(黒目の中心)が出ます。映像の上の点も出ます。測定中は、ここではなく、バーを見てください。</p>
   </main>
   <footer><span id="version"></span></footer>
   <script type="module" src="app.js"></script>
