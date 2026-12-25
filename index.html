@@ -26,11 +26,6 @@
       <label class="check"><input id="marks" type="checkbox">目の特徴点を表示する</label>
     </div>
     <p id="status" class="note">カメラを準備しています</p>
-    <p id="photoNote" class="note" aria-live="polite"></p>
-    <div id="photoResult" class="eyes shots" hidden>
-      <figure><canvas id="shotL" width="180" height="120"></canvas><figcaption class="left">左目(あなたの左目) <span id="infoL" class="note"></span></figcaption><button id="saveL" type="button">左目を保存</button></figure>
-      <figure><canvas id="shotR" width="180" height="120"></canvas><figcaption class="right">右目(あなたの右目) <span id="infoR" class="note"></span></figcaption><button id="saveR" type="button">右目を保存</button></figure>
-    </div>
     <div class="cols">
       <section>
         <div id="stage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>
@@ -73,6 +68,11 @@
       <figure><canvas id="eyeViewR" width="480" height="240"></canvas><figcaption class="right">右目(あなたの右目)</figcaption></figure>
     </div>
     <p class="note">拡大表示は、目尻と目頭がいつも同じ位置に来るようにしています。「目の特徴点を表示する」にチェックを入れると、白い短い線(目の両端と中央)と、水色の短い線(黒目の中心)が出ます。映像の上の点も出ます。測定中は、ここではなく、バーを見てください。</p>
+    <p id="photoNote" class="note" aria-live="polite"></p>
+    <div id="photoResult" class="eyes shots" hidden>
+      <figure><canvas id="shotL" width="180" height="120"></canvas><figcaption class="left">左目(あなたの左目) <span id="infoL" class="note"></span></figcaption><button id="saveL" type="button">左目を保存</button></figure>
+      <figure><canvas id="shotR" width="180" height="120"></canvas><figcaption class="right">右目(あなたの右目) <span id="infoR" class="note"></span></figcaption><button id="saveR" type="button">右目を保存</button></figure>
+    </div>
   </main>
   <footer><span id="version"></span></footer>
   <script type="module" src="app.js"></script>

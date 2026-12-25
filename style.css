@@ -31,7 +31,7 @@ button:disabled, select:disabled { opacity: 0.45; cursor: default; }
 .eyes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
 .eyes figure { margin: 0; text-align: center; font-size: 14px; }
 .eyes canvas { display: block; width: 100%; height: auto; background: #000; border-radius: 8px; }
-.shots { margin-bottom: 8px; }
+.shots { margin-top: 8px; }
 .shots button { margin-top: 4px; }
 figcaption.right { color: #00e5ff; }
 figcaption.left { color: #ff8ad8; }

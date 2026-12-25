@@ -3,7 +3,7 @@ import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fi
 import { createFaceLandmarker } from "./face_setup.mjs";
 import { PHOTO, photoView, sharpness, createPicker } from "./photo.mjs";
 
-export const VERSION = "E1-9";
+export const VERSION = "E1-10";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);
@@ -186,6 +186,7 @@ function showPhoto() {
   }
   $("photoResult").hidden = !found;
   setText("photoNote", found ? "目がいちばん開いて、くっきりしたコマです。保存するまで、どこにも残りません。顔をカメラに近づけると、画素が増えます。" : "目の写真が撮れませんでした。顔を正面に向けて、目を大きく開けて、もう一度押してください。");
+  $(found ? "photoResult" : "photoNote").scrollIntoView({ block: "end" });   // 写真はページのいちばん下なので、そこまで動かす
 }
 function savePhoto(side) {
   $("shot" + side).toBlob((blob) => {

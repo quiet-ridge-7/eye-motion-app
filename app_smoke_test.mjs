@@ -234,6 +234,8 @@ try {
   check("E1 撮る間は、測定と撮影のボタンが押せない。終わると写真が出る。撮る前だけ 1920×1080、後は 1280×720 に戻す", busy.start && busy.shoot && shot.shown && shot.res.join() === "1920x1080,1280x720", JSON.stringify([busy, shot]));
   check("E2 顔が傾いていても、目は中心で水平(目尻と目頭が左右対称の位置)。大きさは目の幅の 1.8 × 1.2 倍", shot.w === 72 && shot.h === 48 && isColor(shot.a, 0) && isColor(shot.b, 1), JSON.stringify(shot));
   check("E3 目がいちばん開いたコマ(0.35)が残る。後の小さい開きや、まばたきでは、入れ替わらない", /目の開き 0\.35/.test(shot.info), shot.info);
+  const place = await ev(`(() => { const r = document.getElementById("photoResult"); return { last: document.querySelector("main").lastElementChild === r, seen: r.getBoundingClientRect().bottom <= window.innerHeight + 1 && r.getBoundingClientRect().bottom > 0 }; })()`);
+  check("E6 写真はページのいちばん下に出て、撮り終わると画面がそこへ動く", place.last && place.seen, JSON.stringify(place));
   await ev(`document.getElementById("saveL").click(); document.getElementById("saveR").click(); true`);
   await sleep(500);
   const saved = await ev(`window.__saved`);
