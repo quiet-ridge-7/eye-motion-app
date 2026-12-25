@@ -12,7 +12,7 @@
 <body>
   <header>
     <h1>目の動きの測定(試作 Step 1)</h1>
-    <p class="note">バーを目で追った時の、視線(黒目の左右の位置)の周期と大きさを調べる試作です。医療の判定には使えません。映像は保存も送信もしません。</p>
+    <p class="note">バーを目で追った時の、視線(黒目の左右の位置)の周期と大きさを調べる試作です。医療の判定には使えません。映像は保存も送信もしません。目の写真は、「保存」を押した時だけ、この端末に保存します。</p>
   </header>
   <main>
     <div id="track" aria-label="バーが左右に動きます"><div id="bar"></div></div>
@@ -22,9 +22,15 @@
       <select id="period"></select>
       <button id="start" type="button" disabled>測定開始</button>
       <button id="cancel" type="button" hidden>中止</button>
+      <button id="shoot" type="button" disabled>目の写真を撮る(3秒)</button>
       <label class="check"><input id="marks" type="checkbox">目の特徴点を表示する</label>
     </div>
     <p id="status" class="note">カメラを準備しています</p>
+    <p id="photoNote" class="note" aria-live="polite"></p>
+    <div id="photoResult" class="eyes shots" hidden>
+      <figure><canvas id="shotL" width="180" height="120"></canvas><figcaption class="left">左目(あなたの左目) <span id="infoL" class="note"></span></figcaption><button id="saveL" type="button">左目を保存</button></figure>
+      <figure><canvas id="shotR" width="180" height="120"></canvas><figcaption class="right">右目(あなたの右目) <span id="infoR" class="note"></span></figcaption><button id="saveR" type="button">右目を保存</button></figure>
+    </div>
     <div class="cols">
       <section>
         <div id="stage"><video id="video" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>

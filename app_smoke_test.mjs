@@ -74,7 +74,7 @@ try {
       import("./test_face.mjs").then((m) => { window.__makeEyes = m.makeEyes; });
       let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
       if (location.search.includes("dots=1")) {
-        const eyes = () => window.__makeEyes({ frame: { w: 640, h: 480 }, roll: window.__roll ?? 18, shiftX: window.__shift ?? 40, eyeW: window.__eyeW ?? 40, s: 0.2 });
+        const eyes = () => window.__makeEyes({ frame: { w: 640, h: 480 }, roll: window.__roll ?? 18, shiftX: window.__shift ?? 40, eyeW: window.__eyeW ?? 40, s: 0.2, open: window.__open ?? 0.28 });
         let last = null;
         navigator.mediaDevices.getUserMedia = () => {
           const cv = document.createElement("canvas"); cv.width = 640; cv.height = 480; const g = cv.getContext("2d");
@@ -84,7 +84,11 @@ try {
             last = eyes();
             for (const [i, color] of [[33, "#f00"], [133, "#0f0"], [468, "#00f"]]) { g.fillStyle = color; g.beginPath(); g.arc(last[i].x * 640, last[i].y * 480, 5, 0, 2 * Math.PI); g.fill(); }
           }, 100);
-          return Promise.resolve(cv.captureStream(30));
+          const stream = cv.captureStream(30), track = stream.getVideoTracks()[0];
+          window.__constraints = [];
+          track.getCapabilities = () => ({ width: { max: 1920 }, height: { max: 1080 } });   // 高解像度への切り替えを記録する
+          track.applyConstraints = (c) => { window.__constraints.push(c.width.ideal + "x" + c.height.ideal); return Promise.resolve(); };
+          return Promise.resolve(stream);
         };
         window.__FACE_FAKE__ = { detectForVideo: () => ({ faceLandmarks: last ? [last] : [] }) };
       } else
@@ -213,6 +217,33 @@ try {
   await ev(`document.getElementById("marks").click(); true`); await sleep(600);
   const again = await marks();
   check("D3 「目の特徴点を表示する」は初めはオフ(映像の上の点も、拡大表示の線も出ない)。入れると出て、外すと消える", !off.checked && off.overlay === 0 && !off.tick && on.checked && on.overlay > 0 && on.tick && again.overlay === 0 && !again.tick, JSON.stringify([off, on, again]));
+  // ---- E. 目の写真 ----
+  await load("?fake=1&dots=1");
+  await waitFor(`window.__eye().hasFace && !document.getElementById("shoot").disabled`, "写真の準備", 30000);
+  await ev(`window.__saved = []; HTMLAnchorElement.prototype.click = function () { window.__saved.push({ name: this.download, href: this.href }); }; window.__roll = 18; window.__open = 0.15; true`);
+  await ev(`document.getElementById("shoot").click(); true`);
+  await sleep(300);
+  const busy = await ev(`({ start: document.getElementById("start").disabled, shoot: document.getElementById("shoot").disabled })`);
+  await waitFor(`/写真を撮っています/.test(document.getElementById("guide").textContent)`, "撮影中の案内", 6000);
+  await sleep(500);
+  await ev(`window.__open = 0.35; true`); await sleep(600);
+  await ev(`window.__open = 0.2; true`); await sleep(600);
+  await ev(`window.__open = 0.05; true`);
+  await waitFor(`!document.getElementById("shoot").disabled`, "撮影の終わり", 10000);
+  const shot = await ev(`(() => { const c = document.getElementById("shotR"), g = c.getContext("2d"), px = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data).slice(0, 3); return { w: c.width, h: c.height, a: px(56, 24), b: px(16, 24), info: document.getElementById("infoR").textContent, shown: !document.getElementById("photoResult").hidden, saved: window.__saved.length, res: window.__constraints }; })()`);
+  check("E1 撮る間は、測定と撮影のボタンが押せない。終わると写真が出る。撮る前だけ 1920×1080、後は 1280×720 に戻す", busy.start && busy.shoot && shot.shown && shot.res.join() === "1920x1080,1280x720", JSON.stringify([busy, shot]));
+  check("E2 顔が傾いていても、目は中心で水平(目尻と目頭が左右対称の位置)。大きさは目の幅の 1.8 × 1.2 倍", shot.w === 72 && shot.h === 48 && isColor(shot.a, 0) && isColor(shot.b, 1), JSON.stringify(shot));
+  check("E3 目がいちばん開いたコマ(0.35)が残る。後の小さい開きや、まばたきでは、入れ替わらない", /目の開き 0\.35/.test(shot.info), shot.info);
+  await ev(`document.getElementById("saveL").click(); document.getElementById("saveR").click(); true`);
+  await sleep(500);
+  const saved = await ev(`window.__saved`);
+  check("E4 「保存」を押すまでは保存しない。押すと、左右の PNG ができる", shot.saved === 0 && saved.length === 2 && /^eye_left_\d{8}_\d{6}\.png$/.test(saved[0].name) && /^eye_right_\d{8}_\d{6}\.png$/.test(saved[1].name) && saved.every((s) => s.href.startsWith("blob:")), JSON.stringify(saved));
+  await load("?fake=1&noface=1");
+  await waitFor(`window.__eye().model && !document.getElementById("shoot").disabled`, "写真の準備(顔なし)", 30000);
+  await ev(`document.getElementById("shoot").click(); true`);
+  await waitFor(`/撮れませんでした/.test(document.getElementById("photoNote").textContent)`, "撮れない案内", 10000);
+  check("E5 顔が見えない時は、写真を出さず、案内が出る", await ev(`document.getElementById("photoResult").hidden`));
+
   await load("?fake=1&noface=1");
   await sleep(1500);
   check("D2 顔が見えない時は、拡大表示に映像を出さない(黒い所に文字)", (await ev(`(() => { const d = document.getElementById("eyeViewR").getContext("2d").getImageData(0, 0, 480, 40).data; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 0) return false; return true; })()`)));

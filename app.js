@@ -1,8 +1,9 @@
 // app.js — バーを動かす画面、カメラ、黒目の位置の測定、結果の表示。計算は eye.mjs。
 import { EYE, LM, barPosition, gazeSample, analyze, verdictText, numberTexts, fitFixed, graphSeries, graphText, GRAPH_FILL, eyeView, EYE_VIEW } from "./eye.mjs";
 import { createFaceLandmarker } from "./face_setup.mjs";
+import { PHOTO, photoView, sharpness, createPicker } from "./photo.mjs";
 
-export const VERSION = "E1-8";
+export const VERSION = "E1-9";
 const PARAMS = new URLSearchParams(location.search);
 const PREP_SEC = PARAMS.get("prep") !== null ? Math.min(10, Math.max(0, Number(PARAMS.get("prep")) || 0)) : EYE.prepare;   // ?prep= は試験用
 const $ = (id) => document.getElementById(id);
@@ -11,7 +12,7 @@ const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d"
 const GRAPHS = [{ key: "head", id: "waveHead", note: "headNote", color: "#b2ff59", fit: false }, { key: "right", id: "waveR", note: "rNote", color: "#00e5ff", fit: true }, { key: "left", id: "waveL", note: "lNote", color: "#ff8ad8", fit: true }];
 const initialPeriod = Number(PARAMS.get("period"));
 // phase: idle(測定の前)→ prepare(準備。バーは真ん中)→ run(バーが動く。測る)→ done(結果)
-const state = { model: null, phase: "idle", prepEnd: 0, t0: 0, samples: [], live: null, lm: null, result: null, period: EYE.periods.includes(initialPeriod) ? initialPeriod : EYE.period, camera: "カメラを準備しています", modelText: "顔の部品を準備しています", note: "" };
+const state = { model: null, phase: "idle", prepEnd: 0, t0: 0, samples: [], live: null, lm: null, result: null, period: EYE.periods.includes(initialPeriod) ? initialPeriod : EYE.period, photo: null, photoTime: "", camera: "カメラを準備しています", modelText: "顔の部品を準備しています", note: "" };
 
 const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 const showStatus = () => setText("status", state.camera + " / " + state.modelText);
@@ -40,10 +41,11 @@ async function loadModel() {
 }
 
 // ---- 測定の流れ ----
-const canStart = () => state.phase === "idle" || state.phase === "done";
+const canStart = () => (state.phase === "idle" || state.phase === "done") && !state.photo;
 function updateButtons() {
   const running = state.phase === "prepare" || state.phase === "run";
-  $("start").disabled = running || !state.model || !video.videoWidth;
+  $("start").disabled = running || !!state.photo || !state.model || !video.videoWidth;
+  $("shoot").disabled = running || !!state.photo || !state.model || !video.videoWidth;
   $("start").textContent = state.phase === "done" ? "もう一度、測定する" : "測定開始(" + EYE.duration + "秒)";
   $("cancel").hidden = !running;
   $("period").disabled = running;
@@ -86,6 +88,7 @@ function loopBar() {
   bar.style.transform = "translateX(" + (x * travel).toFixed(1) + "px)";
   const left = Math.max(1, Math.ceil((state.prepEnd - now) / 1000));
   if (state.phase === "prepare") setText("guide", "準備中 あと " + left + " 秒\n頭を動かさず、真ん中のバーを見てください");
+  else if (state.photo) setText("guide", state.photo.collecting ? "写真を撮っています\nカメラを見て、目を大きく開けてください" : "カメラを高解像度にしています\nカメラを見てください");
   else if (state.phase === "run") setText("guide", "測定中 残り " + Math.max(1, Math.ceil(EYE.duration - (now - state.t0) / 1000)) + " 秒\nバーを、目だけで、追ってください");
   else if (state.phase === "done") setText("guide", state.result?.ok ? "測定が終わりました。視線がバーに合っています" : "測定が終わりました。結果を見てください");
   else if (video.srcObject) setText("guide", !state.model ? "顔の部品を準備しています" : !state.lm ? "顔が見つかりません。カメラの正面を向いてください" : "顔が見えています。「測定開始」を押してください");
@@ -108,6 +111,7 @@ function onFrame(now) {
     const t = (performance.now() - state.t0) / 1000;
     if (t < EYE.duration) state.samples.push({ t, s: g ? g.s : NaN, ok: !!g && g.ok, sR: g?.sR, sL: g?.sL, hx: g?.hx, hy: g?.hy, width: g?.width });
   }
+  if (state.photo?.collecting && lm) { collectPhoto("L", LM.leftEye, lm, vw, vh); collectPhoto("R", LM.rightEye, lm, vw, vh); }
   drawOverlay(vw, vh);
   drawEye("eyeViewL", LM.leftEye, vw, vh); drawEye("eyeViewR", LM.rightEye, vw, vh);
   setText("live", g ? "いまの視線: " + (g.s >= 0 ? "+" : "") + g.s.toFixed(2) + "(目の幅に対する割合。+ が画面の右)  目の開き " + g.open.toFixed(2) + (g.ok ? "" : "(まばたき)") : "いまの視線: —(顔か目が見えません)");
@@ -127,6 +131,70 @@ function drawEye(id, e, vw, vh) {
   for (const p of [v.a, v.b]) { tick(p.x, "#fff", 3, H / 2 - 52, H / 2 - 34); tick(p.x, "#fff", 3, H / 2 + 34, H / 2 + 52); }   // 目の両端(固定)
   tick(W / 2, "#fff", 2, 0, 28); tick(W / 2, "#fff", 2, H - 28, H);                  // 目の中央
   tick(v.iris.x, "#00e5ff", 3, 0, 40); tick(v.iris.x, "#00e5ff", 3, H - 40, H);      // 黒目の中心
+}
+
+// ---- 目の写真: 数秒の間のコマから、目がいちばん開いて、くっきりしたものを、目を中心に切り出す ----
+// 画像はページの中(メモリー)に置くだけ。「保存」を押した時だけ、ファイルにする
+const scratch = document.createElement("canvas");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function collectPhoto(side, e, lm, vw, vh) {
+  const v = photoView(lm, e, vw, vh);
+  if (!v || !v.inside || v.open < EYE.blinkOpen) return;
+  scratch.width = v.width; scratch.height = v.height;
+  const ctx = scratch.getContext("2d", { willReadFrequently: true });
+  ctx.translate(v.width / 2, v.height / 2); ctx.scale(-1, 1); ctx.rotate(-v.angle); ctx.translate(-v.center.x, -v.center.y);   // 画面と同じ鏡の向き
+  ctx.drawImage(video, 0, 0, vw, vh);
+  if (!state.photo.pickers[side].offer(v.open, sharpness(ctx.getImageData(0, 0, v.width, v.height).data, v.width, v.height))) return;
+  const out = $("shot" + side);
+  out.width = v.width; out.height = v.height;
+  out.getContext("2d").drawImage(scratch, 0, 0);
+}
+// 撮る間だけ、カメラを最大の解像度にする。戻り値は、元に戻す関数
+async function raiseResolution() {
+  const track = video.srcObject?.getVideoTracks?.()[0], caps = track?.getCapabilities?.(), w = caps?.width?.max, h = caps?.height?.max;
+  if (!(w > video.videoWidth)) return async () => {};
+  const apply = (c) => Promise.race([track.applyConstraints(c).catch((e) => console.warn(e)), sleep(3000)]);
+  await apply({ width: { ideal: w }, height: { ideal: h } });
+  await sleep(800);   // 新しい大きさの映像が届いて、明るさが落ち着くのを待つ
+  return () => apply({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } });
+}
+async function takePhoto() {
+  if (!canStart() || !state.model || !video.videoWidth) return;
+  state.photo = { collecting: false, pickers: { L: createPicker(), R: createPicker() } };
+  $("photoResult").hidden = true; setText("photoNote", ""); updateButtons();
+  let restore = async () => {};
+  try {
+    restore = await raiseResolution();
+    state.photo.collecting = true;
+    await sleep(PHOTO.seconds * 1000);
+    showPhoto();
+  } finally {
+    state.photo.collecting = false;
+    await restore();
+    state.photo = null; updateButtons();
+  }
+}
+function showPhoto() {
+  const d = new Date(), two = (n) => String(n).padStart(2, "0");
+  state.photoTime = d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + "_" + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds());
+  let found = 0;
+  for (const side of ["L", "R"]) {
+    const best = state.photo.pickers[side].best, c = $("shot" + side);
+    if (best) found++; else { c.width = 180; c.height = 120; }
+    $("save" + side).hidden = !best;
+    setText("info" + side, best ? c.width + " × " + c.height + " 画素 / 目の開き " + best.open.toFixed(2) : "撮れませんでした");
+  }
+  $("photoResult").hidden = !found;
+  setText("photoNote", found ? "目がいちばん開いて、くっきりしたコマです。保存するまで、どこにも残りません。顔をカメラに近づけると、画素が増えます。" : "目の写真が撮れませんでした。顔を正面に向けて、目を大きく開けて、もう一度押してください。");
+}
+function savePhoto(side) {
+  $("shot" + side).toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement("a"), url = URL.createObjectURL(blob);
+    a.href = url; a.download = "eye_" + (side === "L" ? "left" : "right") + "_" + state.photoTime + ".png";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }, "image/png");
 }
 
 // 映像の上に、黒目(水色)と、目の端(白)を描く。映像は左右反転して見せ、この絵も、同じように反転する
@@ -187,6 +255,9 @@ $("period").value = String(state.period);
 $("period").addEventListener("change", () => { state.period = Number($("period").value); drawWave(); });
 $("start").addEventListener("click", (e) => { e.currentTarget.blur(); startRun(); });
 $("cancel").addEventListener("click", () => cancelRun("中止しました"));
+$("shoot").addEventListener("click", (e) => { e.currentTarget.blur(); takePhoto(); });
+$("saveL").addEventListener("click", () => savePhoto("L"));
+$("saveR").addEventListener("click", () => savePhoto("R"));
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelRun("画面が隠れたので、中止しました"); });
 window.__eye = () => ({
   phase: state.phase, model: !!state.model, n: state.samples.length, t0: state.t0, period: state.period, live: state.live && { s: state.live.s, open: state.live.open }, hasFace: !!state.lm,
